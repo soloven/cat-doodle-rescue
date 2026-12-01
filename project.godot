@@ -1,0 +1,42 @@
+; Engine configuration file.
+; Generated for Cat Home MVP (2D Hand-Drawn Illustration / Mobile Portrait)
+
+config_version=5
+
+[application]
+
+config/name="貓咪家園 MVP"
+config/description="2D 手繪插畫風貓咪收集＋家園建設＋單手小遊戲 MVP 原型"
+run/main_scene="res://scenes/home/home_scene.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+
+[autoload]
+
+SaveManager="*res://autoload/save_manager.gd"
+GameManager="*res://autoload/game_manager.gd"
+
+[display]
+
+window/size/viewport_width=720
+window/size/viewport_height=1280
+window/size/window_width_override=450
+window/size/window_height_override=800
+window/stretch/mode="canvas_items"
+window/stretch/aspect="keep_width"
+window/handheld/orientation=1
+
+[gui]
+
+theme/custom="res://assets/cozy_theme.tres"
+theme/custom_font="res://assets/default_font.tres"
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=true
+
+[rendering]
+
+textures/canvas_textures/default_texture_filter=1
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+anti_aliasing/quality/msaa_2d=2

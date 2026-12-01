@@ -1,0 +1,2828 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>貓咪溫馨救援之家</title>
+<style>
+  :root {
+    --bg-outer: #F6E6D8;
+    --cream: #FFF9F0;
+    --peach: #FFE5D4;
+    --pink: #FF8FA3;
+    --pink-dark: #E0667E;
+    --mint: #8CE0C0;
+    --mint-dark: #58B894;
+    --yellow: #FFD166;
+    --yellow-dark: #E0A82E;
+    --sky: #9AD5FF;
+    --sky-dark: #5FA8E0;
+    --lavender: #CDB4DB;
+    --lavender-dark: #9B7CB0;
+    --brown: #5C4033;
+    --brown-soft: #8A6A5A;
+    --wood: #D9A97A;
+    --wood-light: #EBC9A6;
+    --shadow: rgba(92, 64, 51, 0.14);
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: radial-gradient(circle at 50% 30%, #FFF4E6 0%, #F0D9C5 100%);
+    font-family: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", "Hiragino Sans", sans-serif;
+    color: var(--brown);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* 9:16 手機直式容器 */
+  #game-shell {
+    position: relative;
+    width: min(100vw, calc(100dvh * 9 / 16));
+    height: min(100dvh, calc(100vw * 16 / 9));
+    max-width: 460px;
+    max-height: 818px;
+    background: var(--cream);
+    border-radius: 28px;
+    box-shadow: 0 18px 50px rgba(92, 64, 51, 0.22), 0 0 0 6px #FFFDF9;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  @media (max-width: 500px) and (max-aspect-ratio: 10/16) {
+    #game-shell {
+      width: 100vw;
+      height: 100dvh;
+      max-width: none;
+      max-height: none;
+      border-radius: 0;
+      box-shadow: none;
+    }
+  }
+
+  /* 頂部狀態列 */
+  .top-bar {
+    position: relative;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 12px 8px;
+    background: linear-gradient(180deg, #FFFDF9 0%, #FFF3E4 100%);
+    border-bottom: 3px solid #F2DFC8;
+    gap: 6px;
+  }
+
+  .stat-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+
+  .stat-pill {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    background: #FFFFFF;
+    border: 2.5px solid #F0D9C0;
+    border-radius: 999px;
+    padding: 4px 10px 4px 6px;
+    font-weight: 800;
+    font-size: 14px;
+    box-shadow: 0 3px 0 #EAD2B8;
+    transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .stat-pill.bump {
+    transform: scale(1.18);
+  }
+
+  .stat-pill svg {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+  }
+
+  .icon-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 2.5px solid #F0D9C0;
+    background: #FFFFFF;
+    box-shadow: 0 3px 0 #EAD2B8;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+    color: var(--brown);
+    transition: transform 0.12s, box-shadow 0.12s;
+  }
+
+  .icon-btn:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 #EAD2B8;
+  }
+
+  /* 主畫面：貓咪之家 */
+  #home-stage {
+    position: relative;
+    flex: 1;
+    width: 100%;
+    overflow: hidden;
+    touch-action: none;
+    background: #FFF6E8;
+  }
+
+  #room-bg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  #furniture-layer, #cat-layer, #fx-layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  #fx-layer {
+    pointer-events: none;
+    z-index: 15;
+  }
+
+  /* 門口提示按鈕 */
+  #door-bell-btn {
+    position: absolute;
+    left: 10px;
+    top: 12px;
+    z-index: 14;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: linear-gradient(180deg, #FF9EB0 0%, #FF7C95 100%);
+    color: #FFFFFF;
+    border: 3px solid #FFFFFF;
+    border-radius: 999px;
+    padding: 7px 13px 7px 9px;
+    font-weight: 900;
+    font-size: 14px;
+    box-shadow: 0 5px 0 #D95E76, 0 8px 18px rgba(255, 124, 149, 0.35);
+    cursor: pointer;
+    animation: gentleBounce 1.8s ease-in-out infinite;
+  }
+
+  #door-bell-btn:active {
+    transform: translateY(3px) scale(0.97);
+    animation: none;
+  }
+
+  .badge-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #FFE66D;
+    box-shadow: 0 0 0 3px rgba(255, 230, 109, 0.45);
+  }
+
+  #decorate-toggle {
+    position: absolute;
+    right: 10px;
+    top: 12px;
+    z-index: 14;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    background: #FFFFFF;
+    color: var(--brown);
+    border: 2.5px solid #EAD2B8;
+    border-radius: 999px;
+    padding: 6px 11px;
+    font-weight: 800;
+    font-size: 13px;
+    box-shadow: 0 4px 0 #E0C4A8;
+    cursor: pointer;
+  }
+
+  #decorate-toggle.active {
+    background: var(--yellow);
+    border-color: #FFFFFF;
+    box-shadow: 0 4px 0 var(--yellow-dark);
+  }
+
+  .room-tip {
+    position: absolute;
+    left: 50%;
+    bottom: 8px;
+    transform: translateX(-50%);
+    z-index: 13;
+    background: rgba(255, 253, 248, 0.88);
+    border: 2px solid #F0D9C0;
+    border-radius: 999px;
+    padding: 4px 12px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--brown-soft);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  /* 家具元素 */
+  .furniture-item {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    cursor: pointer;
+    touch-action: none;
+    transition: filter 0.15s;
+  }
+
+  .furniture-item.decorate-mode {
+    filter: drop-shadow(0 0 6px rgba(255, 209, 102, 0.95));
+    cursor: grab;
+  }
+
+  .furniture-item.dragging {
+    cursor: grabbing;
+    z-index: 30 !important;
+    transform: translate(-50%, -50%) scale(1.08);
+  }
+
+  .furniture-item.pop {
+    animation: popIn 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  /* 貓咪元素 */
+  .home-cat {
+    position: absolute;
+    width: 92px;
+    height: 92px;
+    transform: translate(-50%, -82%);
+    cursor: grab;
+    touch-action: none;
+    will-change: left, top, transform;
+  }
+
+  .home-cat.dragging {
+    cursor: grabbing;
+    z-index: 40 !important;
+  }
+
+  .home-cat .cat-svg-wrap {
+    width: 100%;
+    height: 100%;
+    transition: transform 0.18s ease;
+  }
+
+  .home-cat.face-left .cat-svg-wrap {
+    transform: scaleX(-1);
+  }
+
+  .home-cat.walking .cat-svg-wrap {
+    animation: catWalkBob 0.48s ease-in-out infinite;
+  }
+
+  .home-cat.purring .cat-svg-wrap {
+    animation: catPurr 0.24s ease-in-out infinite;
+  }
+
+  .home-cat.rolling .cat-svg-wrap {
+    animation: catRoll 1.4s ease-in-out infinite;
+  }
+
+  .home-cat .cat-name-tag {
+    position: absolute;
+    left: 50%;
+    bottom: -6px;
+    transform: translateX(-50%);
+    background: rgba(255, 255, 255, 0.92);
+    border: 1.5px solid #F0D9C0;
+    border-radius: 999px;
+    padding: 1px 7px;
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--brown);
+    white-space: nowrap;
+    pointer-events: none;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.06);
+  }
+
+  .cat-zzz {
+    position: absolute;
+    right: 6px;
+    top: 2px;
+    font-size: 13px;
+    font-weight: 900;
+    color: #7FA8D9;
+    pointer-events: none;
+    animation: floatZzz 1.8s ease-in-out infinite;
+  }
+
+  /* 底部導覽列 */
+  .bottom-nav {
+    position: relative;
+    z-index: 20;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    padding: 10px 10px calc(10px + env(safe-area-inset-bottom, 0px));
+    background: linear-gradient(180deg, #FFF5E8 0%, #FFEBD4 100%);
+    border-top: 3px solid #F2DFC8;
+  }
+
+  .nav-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 8px 4px 7px;
+    border-radius: 18px;
+    border: 2.5px solid #FFFFFF;
+    color: #FFFFFF;
+    font-weight: 900;
+    font-size: 13px;
+    cursor: pointer;
+    transition: transform 0.12s, box-shadow 0.12s;
+  }
+
+  .nav-btn svg {
+    width: 26px;
+    height: 26px;
+  }
+
+  .nav-btn:active {
+    transform: translateY(3px);
+  }
+
+  .nav-rescue { background: linear-gradient(180deg, #FF9EB0, #FF7B93); box-shadow: 0 5px 0 var(--pink-dark); }
+  .nav-shop   { background: linear-gradient(180deg, #FFD87A, #FFC34D); box-shadow: 0 5px 0 var(--yellow-dark); color: #6B4414; }
+  .nav-book   { background: linear-gradient(180deg, #9BE5C8, #6ED1AB); box-shadow: 0 5px 0 var(--mint-dark); color: #1F5C45; }
+  .nav-game   { background: linear-gradient(180deg, #A3D8FF, #73BEF7); box-shadow: 0 5px 0 var(--sky-dark); color: #1D4E78; }
+
+  .nav-rescue:active { box-shadow: 0 2px 0 var(--pink-dark); }
+  .nav-shop:active   { box-shadow: 0 2px 0 var(--yellow-dark); }
+  .nav-book:active   { box-shadow: 0 2px 0 var(--mint-dark); }
+  .nav-game:active   { box-shadow: 0 2px 0 var(--sky-dark); }
+
+  /* 彈窗系統 */
+  .modal-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 50;
+    background: rgba(74, 51, 39, 0.45);
+    backdrop-filter: blur(3px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+  }
+
+  .modal-overlay.open {
+    display: flex;
+    animation: fadeIn 0.2s ease;
+  }
+
+  .modal-card {
+    position: relative;
+    width: 100%;
+    max-height: 94%;
+    background: #FFFDF9;
+    border-radius: 26px;
+    border: 4px solid #FFE4C4;
+    box-shadow: 0 16px 40px rgba(74, 51, 39, 0.28);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    animation: popIn 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 14px;
+    background: linear-gradient(180deg, #FFF5E6, #FFEAD2);
+    border-bottom: 2.5px solid #F3DCC2;
+  }
+
+  .modal-title {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 900;
+    color: var(--brown);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .close-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 2.5px solid #FFFFFF;
+    background: #FF8FA3;
+    color: #FFFFFF;
+    font-size: 18px;
+    font-weight: 900;
+    cursor: pointer;
+    box-shadow: 0 3px 0 var(--pink-dark);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .close-btn:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 var(--pink-dark);
+  }
+
+  .modal-body {
+    padding: 14px;
+    overflow-y: auto;
+    flex: 1;
+  }
+
+  /* 救援照顧畫面 */
+  .rescue-scene {
+    position: relative;
+    border-radius: 20px;
+    background: linear-gradient(180deg, #D9F1FF 0%, #FFF2DE 58%, #E7C39B 58%, #D9B084 100%);
+    border: 3px solid #F3DCC2;
+    padding: 14px 10px 18px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow: hidden;
+  }
+
+  .rescue-hearts-bar {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 6px;
+    z-index: 2;
+  }
+
+  .care-heart {
+    width: 32px;
+    height: 32px;
+    transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .care-heart.done {
+    transform: scale(1.2);
+  }
+
+  .rescue-cat-box {
+    position: relative;
+    width: 210px;
+    height: 195px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    touch-action: none;
+  }
+
+  .rescue-cat-box svg {
+    width: 190px;
+    height: 190px;
+    filter: drop-shadow(0 8px 10px rgba(92, 64, 51, 0.16));
+  }
+
+  .rescue-bubble-fx {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .rescue-speech {
+    background: #FFFFFF;
+    border: 2.5px solid #F0D9C0;
+    border-radius: 16px;
+    padding: 7px 14px;
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--brown);
+    text-align: center;
+    margin-top: 4px;
+    box-shadow: 0 3px 0 #EAD2B8;
+  }
+
+  .care-tools {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-top: 14px;
+  }
+
+  .care-tool-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    padding: 10px 6px;
+    border-radius: 18px;
+    border: 3px solid #F0D9C0;
+    background: #FFFFFF;
+    box-shadow: 0 5px 0 #E5CCB0;
+    cursor: pointer;
+    font-weight: 900;
+    font-size: 13px;
+    color: var(--brown);
+    transition: transform 0.15s, border-color 0.15s, background 0.15s;
+  }
+
+  .care-tool-btn.selected {
+    border-color: #FF8FA3;
+    background: #FFF0F3;
+    transform: translateY(-3px) scale(1.04);
+    box-shadow: 0 7px 0 #F2B5C0;
+  }
+
+  .care-tool-btn.completed {
+    background: #E8FBF3;
+    border-color: var(--mint-dark);
+    box-shadow: 0 3px 0 #A5DFC7;
+    opacity: 0.78;
+  }
+
+  .care-tool-btn svg {
+    width: 40px;
+    height: 40px;
+  }
+
+  .care-progress-track {
+    width: 100%;
+    height: 12px;
+    background: #F4E3D0;
+    border-radius: 999px;
+    margin-top: 12px;
+    overflow: hidden;
+    border: 2px solid #EBD4BC;
+  }
+
+  .care-progress-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #FF9EB0, #FFD166, #8CE0C0);
+    border-radius: 999px;
+    transition: width 0.25s ease;
+  }
+
+  .big-action-btn {
+    width: 100%;
+    margin-top: 12px;
+    padding: 13px 16px;
+    border-radius: 18px;
+    border: 3px solid #FFFFFF;
+    background: linear-gradient(180deg, #FF9EB0, #FF7B93);
+    color: #FFFFFF;
+    font-size: 17px;
+    font-weight: 900;
+    box-shadow: 0 6px 0 var(--pink-dark);
+    cursor: pointer;
+  }
+
+  .big-action-btn:active {
+    transform: translateY(3px);
+    box-shadow: 0 3px 0 var(--pink-dark);
+  }
+
+  .big-action-btn.mint {
+    background: linear-gradient(180deg, #8CE0C0, #5CC8A0);
+    color: #164F3A;
+    box-shadow: 0 6px 0 var(--mint-dark);
+  }
+
+  /* 商店與圖鑑格線 */
+  .card-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+
+  .item-card {
+    background: #FFFFFF;
+    border: 2.5px solid #F2DFC8;
+    border-radius: 18px;
+    padding: 10px 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 5px;
+    box-shadow: 0 4px 0 #EAD2B8;
+  }
+
+  .item-card.owned {
+    background: #F3FCF8;
+    border-color: #B4EBD4;
+  }
+
+  .item-card.locked {
+    background: #F7F1EA;
+    opacity: 0.85;
+  }
+
+  .item-preview {
+    width: 76px;
+    height: 76px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .item-preview svg {
+    width: 72px;
+    height: 72px;
+  }
+
+  .item-name {
+    font-size: 14px;
+    font-weight: 900;
+    color: var(--brown);
+  }
+
+  .item-desc {
+    font-size: 11px;
+    color: var(--brown-soft);
+    line-height: 1.3;
+    min-height: 28px;
+  }
+
+  .buy-btn {
+    width: 100%;
+    padding: 7px 8px;
+    border-radius: 12px;
+    border: none;
+    background: linear-gradient(180deg, #FFD87A, #FFC34D);
+    color: #6B4414;
+    font-weight: 900;
+    font-size: 13px;
+    box-shadow: 0 3px 0 var(--yellow-dark);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+
+  .buy-btn:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 var(--yellow-dark);
+  }
+
+  .buy-btn.owned-btn {
+    background: #D8F5E8;
+    color: #21664C;
+    box-shadow: 0 3px 0 #A7DFC6;
+  }
+
+  .buy-btn.disabled {
+    background: #E8DFD5;
+    color: #9A8779;
+    box-shadow: 0 3px 0 #D2C4B6;
+    cursor: not-allowed;
+  }
+
+  /* 三消小遊戲（兒童友善版） */
+  .mg-header-info {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #FFF6E8;
+    border: 2.5px solid #F2DFC8;
+    border-radius: 16px;
+    padding: 8px 12px;
+    margin-bottom: 10px;
+  }
+
+  .mg-goal-text {
+    font-size: 14px;
+    font-weight: 900;
+    color: var(--brown);
+  }
+
+  .mg-progress-pips {
+    display: flex;
+    gap: 4px;
+  }
+
+  .mg-pip {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #EEDAC4;
+    border: 2px solid #FFFFFF;
+    transition: transform 0.25s, background 0.25s;
+  }
+
+  .mg-pip.filled {
+    background: #FF8FA3;
+    transform: scale(1.15);
+    box-shadow: 0 0 6px rgba(255, 143, 163, 0.7);
+  }
+
+  .mg-board-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    background: #F9EAD8;
+    border: 4px solid #EBD1B5;
+    border-radius: 20px;
+    padding: 6px;
+    touch-action: none;
+  }
+
+  .mg-board {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    grid-template-rows: repeat(5, 1fr);
+    gap: 5px;
+  }
+
+  .mg-tile {
+    position: relative;
+    border-radius: 14px;
+    background: #FFFFFF;
+    border: 2.5px solid #F3E2CE;
+    box-shadow: 0 4px 0 #E5CEB4;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.16s, background 0.16s;
+  }
+
+  .mg-tile svg {
+    width: 78%;
+    height: 78%;
+    pointer-events: none;
+  }
+
+  .mg-tile.selected {
+    border-color: #FF7B93;
+    background: #FFF0F3;
+    transform: scale(1.08);
+    box-shadow: 0 5px 0 #F2A8B6;
+    z-index: 3;
+  }
+
+  .mg-tile.hint {
+    animation: hintPulse 0.9s ease-in-out infinite;
+  }
+
+  .mg-tile.matched {
+    transform: scale(0.15);
+    opacity: 0;
+  }
+
+  .mg-tile.shake {
+    animation: gentleShake 0.3s ease;
+  }
+
+  .mg-subnote {
+    text-align: center;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--brown-soft);
+    margin-top: 8px;
+  }
+
+  /* 煙火與過關慶祝覆蓋層 */
+  #fireworks-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 70;
+  }
+
+  .win-banner {
+    position: absolute;
+    inset: 0;
+    z-index: 65;
+    background: rgba(255, 249, 240, 0.92);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    text-align: center;
+    border-radius: 18px;
+  }
+
+  .win-banner.show {
+    display: flex;
+    animation: popIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .win-title {
+    font-size: 26px;
+    font-weight: 900;
+    color: #E0667E;
+    margin: 6px 0;
+  }
+
+  .win-rewards {
+    display: flex;
+    gap: 12px;
+    margin: 10px 0 14px;
+  }
+
+  .reward-chip {
+    background: #FFFFFF;
+    border: 2.5px solid #F2DFC8;
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-size: 16px;
+    font-weight: 900;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    box-shadow: 0 4px 0 #EAD2B8;
+  }
+
+  /* 漂浮特效字 */
+  .float-fx {
+    position: absolute;
+    pointer-events: none;
+    font-weight: 900;
+    font-size: 18px;
+    transform: translate(-50%, -50%);
+    animation: floatUpFade 1s ease-out forwards;
+    z-index: 60;
+    text-shadow: 0 2px 0 #FFFFFF;
+  }
+
+  /* 吐司通知 */
+  #toast {
+    position: absolute;
+    left: 50%;
+    top: 66px;
+    transform: translateX(-50%) translateY(-14px);
+    z-index: 80;
+    background: #5C4033;
+    color: #FFFDF9;
+    padding: 8px 16px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 800;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s, transform 0.25s;
+    white-space: nowrap;
+    box-shadow: 0 6px 16px rgba(92, 64, 51, 0.25);
+  }
+
+  #toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  @keyframes gentleBounce {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-4px); }
+  }
+
+  @keyframes popIn {
+    0% { transform: scale(0.78); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  @keyframes catWalkBob {
+    0%, 100% { transform: translateY(0) rotate(0deg); }
+    25% { transform: translateY(-4px) rotate(-2deg); }
+    75% { transform: translateY(-4px) rotate(2deg); }
+  }
+
+  .home-cat.face-left.walking .cat-svg-wrap {
+    animation: catWalkBobLeft 0.48s ease-in-out infinite;
+  }
+
+  @keyframes catWalkBobLeft {
+    0%, 100% { transform: scaleX(-1) translateY(0) rotate(0deg); }
+    25% { transform: scaleX(-1) translateY(-4px) rotate(-2deg); }
+    75% { transform: scaleX(-1) translateY(-4px) rotate(2deg); }
+  }
+
+  @keyframes catPurr {
+    0%, 100% { transform: scale(1.03, 0.97); }
+    50% { transform: scale(0.98, 1.04); }
+  }
+
+  @keyframes catRoll {
+    0%, 100% { transform: rotate(-10deg) translateY(3px); }
+    50% { transform: rotate(12deg) translateY(0px); }
+  }
+
+  @keyframes floatZzz {
+    0% { transform: translate(0, 4px) scale(0.8); opacity: 0; }
+    40% { opacity: 1; }
+    100% { transform: translate(8px, -14px) scale(1.1); opacity: 0; }
+  }
+
+  @keyframes floatUpFade {
+    0% { transform: translate(-50%, -30%) scale(0.7); opacity: 1; }
+    100% { transform: translate(-50%, -140%) scale(1.2); opacity: 0; }
+  }
+
+  @keyframes hintPulse {
+    0%, 100% { transform: scale(1); border-color: #FFD166; }
+    50% { transform: scale(1.09); border-color: #FF8FA3; background: #FFF8E6; }
+  }
+
+  @keyframes gentleShake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-5px); }
+    75% { transform: translateX(5px); }
+  }
+</style>
+</head>
+<body>
+<div id="game-shell">
+  <!-- 煙火畫布 -->
+  <canvas id="fireworks-canvas"></canvas>
+
+  <!-- 提示吐司 -->
+  <div id="toast">已自動存檔</div>
+
+  <!-- 頂部狀態列 -->
+  <header class="top-bar">
+    <div class="stat-group">
+      <div class="stat-pill" id="coin-pill" title="金幣">
+        <svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="13" fill="#FFD166" stroke="#E0A82E" stroke-width="2.5"/><circle cx="16" cy="16" r="9" fill="#FFE699"/><path d="M16 10l1.7 3.6 4 .5-2.9 2.7.7 3.9-3.5-1.9-3.5 1.9.7-3.9-2.9-2.7 4-.5z" fill="#E0A82E"/></svg>
+        <span id="coin-count">60</span>
+      </div>
+      <div class="stat-pill" id="heart-pill" title="愛心">
+        <svg viewBox="0 0 32 32"><path d="M16 27s-11-6.8-11-14.2C5 8.6 8.2 5.5 12 5.5c2.2 0 4 1.2 4 2.8 0-1.6 1.8-2.8 4-2.8 3.8 0 7 3.1 7 7.3C27 20.2 16 27 16 27z" fill="#FF7B93" stroke="#E05C76" stroke-width="2"/><ellipse cx="11.5" cy="10.5" rx="2.2" ry="1.3" transform="rotate(-30 11.5 10.5)" fill="#FFD1DC"/></svg>
+        <span id="heart-count">20</span>
+      </div>
+      <div class="stat-pill" id="cat-pill" title="已救援貓咪">
+        <svg viewBox="0 0 32 32"><path d="M6 12l3-7 5 4h4l5-4 3 7c1 3 1 8-2 11-2 2-5 3-8 3s-6-1-8-3c-3-3-3-8-2-11z" fill="#FFB87A" stroke="#C97E42" stroke-width="2"/><circle cx="12" cy="17" r="1.6" fill="#5C4033"/><circle cx="20" cy="17" r="1.6" fill="#5C4033"/><path d="M14.5 20.5q1.5 1.5 3 0" stroke="#5C4033" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>
+        <span id="cat-count">0/8</span>
+      </div>
+    </div>
+    <div class="stat-group">
+      <button class="icon-btn" id="sound-btn" aria-label="音效開關" title="音效開關">
+        <svg id="sound-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="#FF9EB0" stroke="#5C4033"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.8 5.8a9 9 0 0 1 0 12.4"/></svg>
+      </button>
+      <button class="icon-btn" id="reset-btn" aria-label="重新開始" title="重置存檔">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- 主畫面：貓咪之家 -->
+  <main id="home-stage">
+    <!-- 原創 SVG 溫馨房間背景 -->
+    <svg id="room-bg" viewBox="0 0 360 560" preserveAspectRatio="none">
+      <defs>
+        <pattern id="paw-wallpaper" width="48" height="48" patternUnits="userSpaceOnUse">
+          <circle cx="16" cy="16" r="2.2" fill="#F6DFC6" opacity="0.65"/>
+          <circle cx="12.5" cy="12.5" r="1.1" fill="#F6DFC6" opacity="0.65"/>
+          <circle cx="16" cy="11.2" r="1.1" fill="#F6DFC6" opacity="0.65"/>
+          <circle cx="19.5" cy="12.5" r="1.1" fill="#F6DFC6" opacity="0.65"/>
+          <circle cx="40" cy="40" r="2.2" fill="#F6DFC6" opacity="0.65"/>
+          <circle cx="36.5" cy="36.5" r="1.1" fill="#F6DFC6" opacity="0.65"/>
+          <circle cx="40" cy="35.2" r="1.1" fill="#F6DFC6" opacity="0.65"/>
+          <circle cx="43.5" cy="36.5" r="1.1" fill="#F6DFC6" opacity="0.65"/>
+        </pattern>
+        <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#9AD8FF"/>
+          <stop offset="100%" stop-color="#E4F6FF"/>
+        </linearGradient>
+        <linearGradient id="floorGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#EFCBA4"/>
+          <stop offset="100%" stop-color="#DFAF7E"/>
+        </linearGradient>
+      </defs>
+
+      <!-- 牆壁 -->
+      <rect x="0" y="0" width="360" height="270" fill="#FFF4E4"/>
+      <rect x="0" y="0" width="360" height="270" fill="url(#paw-wallpaper)"/>
+
+      <!-- 溫馨小門（左側） -->
+      <g transform="translate(18, 92)">
+        <rect x="0" y="0" width="76" height="170" rx="38" ry="38" fill="#E6B88A" stroke="#C48F5E" stroke-width="4"/>
+        <rect x="8" y="10" width="60" height="156" rx="30" ry="30" fill="#F2CBA2"/>
+        <circle cx="38" cy="52" r="16" fill="#C9EEFF" stroke="#C48F5E" stroke-width="3"/>
+        <path d="M22 52h32M38 36v32" stroke="#C48F5E" stroke-width="2.5"/>
+        <circle cx="58" cy="108" r="5" fill="#FFD166" stroke="#B88424" stroke-width="2"/>
+        <!-- 門牌小貓咪 -->
+        <rect x="20" y="80" width="36" height="16" rx="8" fill="#FFF9F0" stroke="#C48F5E" stroke-width="2"/>
+        <text x="38" y="92" font-size="9" font-weight="900" fill="#8A5A32" text-anchor="middle">歡迎光臨</text>
+      </g>
+
+      <!-- 大陽台窗戶（右中） -->
+      <g transform="translate(132, 68)">
+        <rect x="0" y="0" width="160" height="118" rx="18" fill="url(#skyGrad)" stroke="#D4A373" stroke-width="6"/>
+        <!-- 太陽與雲朵 -->
+        <circle cx="128" cy="30" r="14" fill="#FFE066"/>
+        <g fill="#FFFFFF" opacity="0.92">
+          <circle cx="42" cy="36" r="11"/><circle cx="56" cy="34" r="14"/><circle cx="70" cy="38" r="10"/>
+          <rect x="40" y="36" width="32" height="12" rx="6"/>
+        </g>
+        <!-- 遠方小綠丘 -->
+        <path d="M3 95 Q45 68 92 90 T157 86 L157 115 L3 115 Z" fill="#A5E29E"/>
+        <path d="M3 102 Q70 84 157 100 L157 115 L3 115 Z" fill="#8CD485"/>
+        <!-- 窗格 -->
+        <line x1="80" y1="0" x2="80" y2="118" stroke="#D4A373" stroke-width="5"/>
+        <line x1="0" y1="62" x2="160" y2="62" stroke="#D4A373" stroke-width="5"/>
+        <!-- 窗台 -->
+        <rect x="-8" y="114" width="176" height="12" rx="6" fill="#E6B88A" stroke="#C48F5E" stroke-width="3"/>
+      </g>
+
+      <!-- 可愛掛畫 -->
+      <g transform="translate(306, 86)">
+        <rect x="0" y="0" width="40" height="48" rx="8" fill="#FFF9F0" stroke="#D4A373" stroke-width="3"/>
+        <path d="M20 34s-9-5.5-9-11.5c0-3.2 2.4-5.5 5.2-5.5 1.8 0 3.2 1 3.8 2.4.6-1.4 2-2.4 3.8-2.4 2.8 0 5.2 2.3 5.2 5.5 0 6-9 11.5-9 11.5z" fill="#FF9EB0"/>
+      </g>
+
+      <!-- 踢腳板 -->
+      <rect x="0" y="256" width="360" height="16" fill="#E2BA8F" stroke="#C99A6B" stroke-width="2"/>
+
+      <!-- 溫暖木地板 -->
+      <rect x="0" y="272" width="360" height="288" fill="url(#floorGrad)"/>
+      <g stroke="#D39F6C" stroke-width="2" opacity="0.55">
+        <line x1="0" y1="316" x2="360" y2="316"/>
+        <line x1="0" y1="364" x2="360" y2="364"/>
+        <line x1="0" y1="416" x2="360" y2="416"/>
+        <line x1="0" y1="472" x2="360" y2="472"/>
+        <line x1="0" y1="528" x2="360" y2="528"/>
+        <line x1="90" y1="272" x2="90" y2="316"/>
+        <line x1="240" y1="272" x2="240" y2="316"/>
+        <line x1="160" y1="316" x2="160" y2="364"/>
+        <line x1="60" y1="364" x2="60" y2="416"/>
+        <line x1="270" y1="364" x2="270" y2="416"/>
+        <line x1="190" y1="416" x2="190" y2="472"/>
+        <line x1="110" y1="472" x2="110" y2="528"/>
+      </g>
+
+      <!-- 房間中央溫暖小地墊 -->
+      <ellipse cx="180" cy="408" rx="115" ry="48" fill="#FFF3E0" stroke="#F6D5B0" stroke-width="4" opacity="0.88"/>
+      <ellipse cx="180" cy="408" rx="95" ry="36" fill="#FFE6EE" opacity="0.65"/>
+    </svg>
+
+    <!-- 門口小貓通知按鈕 -->
+    <button id="door-bell-btn">
+      <span class="badge-dot"></span>
+      <span id="door-bell-text">門口有小貓來了！</span>
+    </button>
+
+    <!-- 佈置家具切換 -->
+    <button id="decorate-toggle">
+      <span>🪑</span>
+      <span id="decorate-label">移動家具</span>
+    </button>
+
+    <!-- 家具圖層 -->
+    <div id="furniture-layer"></div>
+
+    <!-- 貓咪圖層 -->
+    <div id="cat-layer"></div>
+
+    <!-- 特效圖層 -->
+    <div id="fx-layer"></div>
+
+    <!-- 底部溫馨小提示 -->
+    <div class="room-tip" id="room-tip">點點小貓摸頭呼嚕，也可以拖曳抱牠去家具上喔！</div>
+  </main>
+
+  <!-- 底部功能列 -->
+  <nav class="bottom-nav">
+    <button class="nav-btn nav-rescue" id="btn-open-rescue">
+      <svg viewBox="0 0 32 32"><path d="M16 27s-10-6.2-10-13.2C6 9.6 8.8 6.8 12.2 6.8c2 0 3.4 1 3.8 2.4.4-1.4 1.8-2.4 3.8-2.4 3.4 0 6.2 2.8 6.2 7 0 7-10 13.2-10 13.2z" fill="#FFF"/><path d="M16 12v8M12 16h8" stroke="#FF7B93" stroke-width="2.8" stroke-linecap="round"/></svg>
+      <span>救援照顧</span>
+    </button>
+    <button class="nav-btn nav-shop" id="btn-open-shop">
+      <svg viewBox="0 0 32 32"><rect x="6" y="13" width="20" height="13" rx="3" fill="#FFF"/><path d="M4 13l3-7h18l3 7z" fill="#FFF5D6" stroke="#6B4414" stroke-width="1.8" stroke-linejoin="round"/><rect x="13" y="18" width="6" height="8" rx="1.5" fill="#FFC34D"/></svg>
+      <span>家具商店</span>
+    </button>
+    <button class="nav-btn nav-book" id="btn-open-book">
+      <svg viewBox="0 0 32 32"><rect x="7" y="5" width="18" height="22" rx="3" fill="#FFF"/><path d="M11 5v22" stroke="#58B894" stroke-width="2.2"/><circle cx="18" cy="14" r="3.5" fill="#FFB87A"/><path d="M14.5 21h7" stroke="#58B894" stroke-width="2.2" stroke-linecap="round"/></svg>
+      <span>貓咪圖鑑</span>
+    </button>
+    <button class="nav-btn nav-game" id="btn-open-game">
+      <svg viewBox="0 0 32 32"><rect x="5" y="5" width="10" height="10" rx="3" fill="#FFF"/><rect x="17" y="5" width="10" height="10" rx="3" fill="#FFE066"/><rect x="5" y="17" width="10" height="10" rx="3" fill="#FF9EB0"/><rect x="17" y="17" width="10" height="10" rx="3" fill="#FFF"/></svg>
+      <span>賺金幣</span>
+    </button>
+  </nav>
+
+  <!-- ==================== 彈窗 1：門口救援與溫馨照顧 ==================== -->
+  <div class="modal-overlay" id="modal-rescue">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 class="modal-title">🐾 門口救援小站</h2>
+        <button class="close-btn" data-close="modal-rescue">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="rescue-scene">
+          <div class="rescue-hearts-bar" id="rescue-hearts-bar"></div>
+          <div class="rescue-cat-box" id="rescue-cat-box">
+            <div id="rescue-cat-svg"></div>
+            <div class="rescue-bubble-fx" id="rescue-bubble-fx"></div>
+          </div>
+          <div class="rescue-speech" id="rescue-speech">喵嗚... 我有點髒髒的，可以幫我嗎？</div>
+        </div>
+
+        <div class="care-progress-track">
+          <div class="care-progress-fill" id="care-progress-fill"></div>
+        </div>
+
+        <div class="care-tools" id="care-tools">
+          <button class="care-tool-btn" data-tool="bath">
+            <svg viewBox="0 0 48 48"><circle cx="18" cy="28" r="11" fill="#A6E3FF" stroke="#5FA8E0" stroke-width="2.5"/><circle cx="32" cy="18" r="8" fill="#D5F3FF" stroke="#5FA8E0" stroke-width="2.5"/><circle cx="33" cy="33" r="5" fill="#B8EBFF" stroke="#5FA8E0" stroke-width="2"/><circle cx="14" cy="24" r="3" fill="#FFFFFF"/><circle cx="29" cy="15" r="2" fill="#FFFFFF"/></svg>
+            <span>泡泡洗澡</span>
+          </button>
+          <button class="care-tool-btn" data-tool="feed">
+            <svg viewBox="0 0 48 48"><path d="M12 24c4-9 16-11 24-3l7-5v16l-7-5c-8 8-20 6-24-3z" fill="#FFB87A" stroke="#C97E42" stroke-width="2.5" stroke-linejoin="round"/><circle cx="18" cy="22" r="2.2" fill="#5C4033"/><path d="M25 19v10M29 20v8" stroke="#D98B4C" stroke-width="2" stroke-linecap="round"/></svg>
+            <span>餵小魚乾</span>
+          </button>
+          <button class="care-tool-btn" data-tool="brush">
+            <svg viewBox="0 0 48 48"><rect x="10" y="10" width="22" height="16" rx="8" fill="#FF9EB0" stroke="#D95E76" stroke-width="2.5"/><rect x="18" y="25" width="6" height="15" rx="3" fill="#FFD166" stroke="#C99220" stroke-width="2.2"/><path d="M14 14h14M14 18h14M14 22h14" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/></svg>
+            <span>溫柔梳毛</span>
+          </button>
+        </div>
+
+        <button class="big-action-btn mint" id="rescue-adopt-btn" style="display:none;">
+          ✨ 歡迎入住貓咪之家！
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 彈窗 2：家具商店 ==================== -->
+  <div class="modal-overlay" id="modal-shop">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 class="modal-title">🛋️ 溫馨家具商店</h2>
+        <button class="close-btn" data-close="modal-shop">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="card-grid" id="shop-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 彈窗 3：貓咪圖鑑 ==================== -->
+  <div class="modal-overlay" id="modal-book">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 class="modal-title">📖 貓咪圖鑑</h2>
+        <button class="close-btn" data-close="modal-book">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="card-grid" id="book-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 彈窗 4：兒童友善小遊戲（原版三消概念） ==================== -->
+  <div class="modal-overlay" id="modal-game">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 class="modal-title">🎮 貓咪三消樂</h2>
+        <button class="close-btn" data-close="modal-game">✕</button>
+      </div>
+      <div class="modal-body" style="position:relative;">
+        <div class="mg-header-info">
+          <div class="mg-goal-text">目標：完成 <span id="mg-progress-text">0 / 6</span> 次配對</div>
+          <div class="mg-progress-pips" id="mg-pips"></div>
+        </div>
+
+        <div class="mg-board-wrap">
+          <div class="mg-board" id="mg-board"></div>
+
+          <!-- 過關煙火慶祝畫面 -->
+          <div class="win-banner" id="mg-win-banner">
+            <svg width="78" height="78" viewBox="0 0 80 80">
+              <circle cx="40" cy="40" r="34" fill="#FFE680"/>
+              <path d="M40 14l6.5 14 15.5 2-11.2 10.5 2.8 15.3L40 48.5l-13.6 7.3 2.8-15.3L18 30l15.5-2z" fill="#FF9EB0" stroke="#E0667E" stroke-width="2.5" stroke-linejoin="round"/>
+            </svg>
+            <div class="win-title">太棒了！過關囉！</div>
+            <div style="font-size:14px; font-weight:700; color:#8A6A5A;">小貓們好開心，送你好多禮物！</div>
+            <div class="win-rewards">
+              <div class="reward-chip">🪙 +35 金幣</div>
+              <div class="reward-chip">💖 +15 愛心</div>
+            </div>
+            <button class="big-action-btn" id="mg-play-again">🎉 再玩一次</button>
+            <button class="big-action-btn mint" id="mg-back-home" style="margin-top:8px;">🏠 回貓咪之家</button>
+          </div>
+        </div>
+
+        <div class="mg-subnote">沒有時間限制喔！點兩個相鄰圖案交換，連成 3 個就得分 ✨</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* =========================================================================
+     1. 音效合成器 (Web Audio API，免外部音檔)
+     ========================================================================= */
+  const Sound = {
+    ctx: null,
+    enabled: true,
+    init() {
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) this.ctx = new AC();
+      }
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+    },
+    tone(freq, dur = 0.14, type = 'sine', vol = 0.14, slideTo = null) {
+      if (!this.enabled) return;
+      this.init();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + dur);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(vol, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + dur + 0.02);
+    },
+    meow(pitch = 1) {
+      if (!this.enabled) return;
+      this.init();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(520 * pitch, now);
+      osc.frequency.exponentialRampToValueAtTime(760 * pitch, now + 0.11);
+      osc.frequency.exponentialRampToValueAtTime(440 * pitch, now + 0.32);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.16, now + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.36);
+    },
+    purr() {
+      if (!this.enabled) return;
+      this.tone(125, 0.22, 'sine', 0.12, 145);
+      setTimeout(() => this.tone(135, 0.22, 'sine', 0.10, 118), 160);
+    },
+    bubble() {
+      this.tone(480 + Math.random() * 240, 0.09, 'sine', 0.11, 880);
+    },
+    crunch() {
+      this.tone(260, 0.06, 'square', 0.06, 170);
+      setTimeout(() => this.tone(320, 0.07, 'square', 0.06, 200), 80);
+    },
+    brush() {
+      this.tone(620, 0.12, 'triangle', 0.07, 460);
+    },
+    coin() {
+      this.tone(880, 0.09, 'sine', 0.13, 1320);
+      setTimeout(() => this.tone(1320, 0.16, 'sine', 0.12), 75);
+    },
+    match(combo = 1) {
+      const base = 523.25 * (1 + (combo - 1) * 0.12);
+      this.tone(base, 0.12, 'triangle', 0.14);
+      setTimeout(() => this.tone(base * 1.25, 0.15, 'triangle', 0.14), 70);
+    },
+    boing() {
+      this.tone(240, 0.14, 'sine', 0.10, 180);
+    },
+    fanfare() {
+      const notes = [523, 659, 784, 1046];
+      notes.forEach((n, i) => {
+        setTimeout(() => this.tone(n, 0.24, 'triangle', 0.15), i * 110);
+      });
+    }
+  };
+
+  /* =========================================================================
+     2. 遊戲資料定義（貓咪圖鑑 & 家具商店）
+     ========================================================================= */
+  const CAT_CATALOG = [
+    {
+      id: 'orange', name: '橘子', breed: '橘虎斑貓',
+      trait: '愛吃小魚乾的貪吃鬼', toy: '毛線球', pitch: 1.0,
+      body: '#FFB56B', secondary: '#E88A38', belly: '#FFF2DF', earInner: '#FFADBC', pattern: 'tabby'
+    },
+    {
+      id: 'calico', name: '糰子', breed: '溫柔三花貓',
+      trait: '喜歡在窗邊曬太陽', toy: '草莓軟墊', pitch: 1.15,
+      body: '#FFFDF8', secondary: '#FF9E5E', patch2: '#5E4B45', belly: '#FFFFFF', earInner: '#FFB3C1', pattern: 'calico'
+    },
+    {
+      id: 'tuxedo', name: '奧利奧', breed: '紳士賓士貓',
+      trait: '穿著小禮服的撒嬌專家', toy: '溫馨紙箱', pitch: 0.92,
+      body: '#4E4B52', secondary: '#3A373D', belly: '#FFFFFF', earInner: '#F4A9B8', pattern: 'tuxedo'
+    },
+    {
+      id: 'white', name: '棉花糖', breed: '雪白波斯貓',
+      trait: '毛茸茸像雲朵一樣軟', toy: '星空地毯', pitch: 1.22,
+      body: '#FFFFFF', secondary: '#F2ECE6', belly: '#FFFFFF', earInner: '#FFB8C6', pattern: 'solid'
+    },
+    {
+      id: 'siamese', name: '摩卡', breed: '優雅暹羅貓',
+      trait: '好奇心滿滿的小探險家', toy: '豪華貓跳台', pitch: 1.08,
+      body: '#F7E7D0', secondary: '#7B5A48', belly: '#FFF6E8', earInner: '#D9A79C', pattern: 'siamese'
+    },
+    {
+      id: 'gray', name: '小灰', breed: '藍灰美短貓',
+      trait: '最愛翻肚肚讓人摸頭', toy: '仙人掌抓板', pitch: 0.96,
+      body: '#B2BEC9', secondary: '#7D8E9E', belly: '#EEF3F7', earInner: '#F4B6C2', pattern: 'tabby'
+    },
+    {
+      id: 'ragdoll', name: '布丁', breed: '奶油布偶貓',
+      trait: '抱起來軟綿綿超黏人', toy: '陽光小帳篷', pitch: 1.18,
+      body: '#FFF3DC', secondary: '#D9B08C', belly: '#FFFFFF', earInner: '#FFB8C6', pattern: 'siamese'
+    },
+    {
+      id: 'black', name: '芝麻', breed: '幸運小黑貓',
+      trait: '大眼睛閃閃發亮的守護星', toy: '小魚乾飯碗', pitch: 1.05,
+      body: '#44414A', secondary: '#2E2B33', belly: '#524E59', earInner: '#E89AB0', pattern: 'solid', eyeColor: '#FFD166'
+    }
+  ];
+
+  const FURNITURE_CATALOG = [
+    { id: 'box',      name: '溫馨紙箱',   desc: '貓咪最愛的秘密小基地',     cost: 20, currency: 'coins', w: 78, h: 66, defaultX: 25, defaultY: 74 },
+    { id: 'cushion',  name: '草莓軟墊',   desc: '軟綿綿的午睡好地方',       cost: 30, currency: 'coins', w: 82, h: 56, defaultX: 50, defaultY: 78 },
+    { id: 'bowl',     name: '小魚乾飯碗', desc: '裝滿香噴噴小魚乾',         cost: 12, currency: 'hearts', w: 66, h: 50, defaultX: 74, defaultY: 82 },
+    { id: 'yarn',     name: '彩色毛線籃', desc: '滾來滾去玩不膩的玩具',     cost: 45, currency: 'coins', w: 74, h: 62, defaultX: 20, defaultY: 86 },
+    { id: 'scratch',  name: '仙人掌抓板', desc: '開心磨爪爪不抓沙發',       cost: 55, currency: 'coins', w: 66, h: 86, defaultX: 82, defaultY: 64 },
+    { id: 'rug',      name: '星空毛絨毯', desc: '印著星星月亮的軟地毯',     cost: 22, currency: 'hearts', w: 120, h: 64, defaultX: 50, defaultY: 66, isFloorRug: true },
+    { id: 'tree',     name: '豪華貓跳台', desc: '可以爬高高看風景喔！',     cost: 80, currency: 'coins', w: 96, h: 126, defaultX: 80, defaultY: 54 },
+    { id: 'tent',     name: '陽光小帳篷', desc: '專屬於貓咪的露營小窩',     cost: 95, currency: 'coins', w: 96, h: 92, defaultX: 22, defaultY: 58 }
+  ];
+
+  /* =========================================================================
+     3. 原創 SVG 繪製引擎（貓咪、家具、三消圖案）
+     ========================================================================= */
+  function renderCatSVG(cat, state = 'idle') {
+    const stroke = '#5C4033';
+    const eyeColor = cat.eyeColor || '#4A352A';
+    const isDirty = state === 'dirty';
+    const isSoapy = state === 'soapy';
+    const isHappy = state === 'pet' || state === 'happy' || state === 'eating';
+    const isSleep = state === 'sleep';
+    const isDrag = state === 'drag';
+    const isRoll = state === 'roll';
+
+    // 耳朵（害羞時稍微垂下）
+    const earLeft = isDirty
+      ? `M24 38 L15 20 L37 28 Z`
+      : `M25 36 L20 14 L40 27 Z`;
+    const earRight = isDirty
+      ? `M76 38 L85 20 L63 28 Z`
+      : `M75 36 L80 14 L60 27 Z`;
+
+    const earInnerLeft = isDirty
+      ? `M25 35 L19 23 L34 29 Z`
+      : `M26 33 L23 19 L36 28 Z`;
+    const earInnerRight = isDirty
+      ? `M75 35 L81 23 L66 29 Z`
+      : `M74 33 L77 19 L64 28 Z`;
+
+    // 花紋層
+    let patternSVG = '';
+    if (cat.pattern === 'tabby') {
+      patternSVG = `
+        <path d="M44 26v7M50 25v9M56 26v7" stroke="${cat.secondary}" stroke-width="3" stroke-linecap="round"/>
+        <path d="M24 44h7M23 50h6M76 44h-7M77 50h-6" stroke="${cat.secondary}" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M32 68q6 3 10 0M58 68q6 3 10 0" stroke="${cat.secondary}" stroke-width="2.8" fill="none" stroke-linecap="round"/>
+      `;
+    } else if (cat.pattern === 'calico') {
+      patternSVG = `
+        <path d="M24 34c3-8 14-10 21-6-2 9-10 15-21 15z" fill="${cat.secondary}"/>
+        <path d="M76 36c-2-7-10-10-16-8 2 9 8 14 16 14z" fill="${cat.patch2}"/>
+        <circle cx="66" cy="70" r="8" fill="${cat.secondary}" opacity="0.9"/>
+        <circle cx="34" cy="72" r="6" fill="${cat.patch2}" opacity="0.85"/>
+      `;
+    } else if (cat.pattern === 'tuxedo') {
+      patternSVG = `
+        <path d="M38 48q12-6 24 0v14q-12 6-24 0z" fill="#FFFFFF"/>
+        <ellipse cx="50" cy="73" rx="13" ry="12" fill="#FFFFFF"/>
+        <path d="M44 61l6 5 6-5" fill="#FF7B93"/>
+      `;
+    } else if (cat.pattern === 'siamese') {
+      patternSVG = `
+        <ellipse cx="50" cy="48" rx="15" ry="11" fill="${cat.secondary}" opacity="0.82"/>
+        <path d="M25 36 L20 14 L40 27 Z" fill="${cat.secondary}"/>
+        <path d="M75 36 L80 14 L60 27 Z" fill="${cat.secondary}"/>
+      `;
+    }
+
+    // 眼睛
+    let eyesSVG = '';
+    if (isHappy) {
+      eyesSVG = `
+        <path d="M34 46q5-6 10 0" stroke="${stroke}" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <path d="M56 46q5-6 10 0" stroke="${stroke}" stroke-width="3" fill="none" stroke-linecap="round"/>
+      `;
+    } else if (isSleep) {
+      eyesSVG = `
+        <path d="M34 47q5 5 10 0" stroke="${stroke}" stroke-width="2.8" fill="none" stroke-linecap="round"/>
+        <path d="M56 47q5 5 10 0" stroke="${stroke}" stroke-width="2.8" fill="none" stroke-linecap="round"/>
+      `;
+    } else if (isDirty) {
+      eyesSVG = `
+        <circle cx="39" cy="46" r="4.5" fill="${eyeColor}"/>
+        <circle cx="61" cy="46" r="4.5" fill="${eyeColor}"/>
+        <circle cx="37.5" cy="44.2" r="1.8" fill="#FFFFFF"/>
+        <circle cx="59.5" cy="44.2" r="1.8" fill="#FFFFFF"/>
+        <path d="M33 39l8-2M67 39l-8-2" stroke="${stroke}" stroke-width="2.2" stroke-linecap="round"/>
+      `;
+    } else {
+      eyesSVG = `
+        <circle cx="39" cy="46" r="4.6" fill="${eyeColor}"/>
+        <circle cx="61" cy="46" r="4.6" fill="${eyeColor}"/>
+        <circle cx="37.4" cy="44.3" r="1.7" fill="#FFFFFF"/>
+        <circle cx="59.4" cy="44.3" r="1.7" fill="#FFFFFF"/>
+      `;
+    }
+
+    // 嘴巴
+    let mouthSVG = `<path d="M46 53q4 3.5 4 0q0 3.5 4 0" stroke="${stroke}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
+    if (isDrag) {
+      mouthSVG = `<circle cx="50" cy="54" r="3" fill="#FF8FA3" stroke="${stroke}" stroke-width="1.8"/>`;
+    } else if (state === 'eating') {
+      mouthSVG = `<ellipse cx="50" cy="54" rx="4.2" ry="3.2" fill="#FF8FA3" stroke="${stroke}" stroke-width="1.8"/>`;
+    } else if (isDirty) {
+      mouthSVG = `<path d="M46 55q4-2.5 8 0" stroke="${stroke}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
+    }
+
+    // 尾巴與腳腳
+    const tailSVG = `
+      <path d="M72 78 C90 76, 92 54, 80 54" fill="none" stroke="${cat.pattern === 'siamese' ? cat.secondary : cat.body}" stroke-width="9" stroke-linecap="round"/>
+      <path d="M72 78 C90 76, 92 54, 80 54" fill="none" stroke="${stroke}" stroke-width="2.4" stroke-linecap="round" opacity="0.85"/>
+    `;
+
+    const pawsSVG = isDrag
+      ? `
+        <ellipse cx="38" cy="88" rx="6" ry="8" fill="${cat.belly}" stroke="${stroke}" stroke-width="2.3"/>
+        <ellipse cx="62" cy="88" rx="6" ry="8" fill="${cat.belly}" stroke="${stroke}" stroke-width="2.3"/>
+      `
+      : isRoll
+      ? `
+        <ellipse cx="33" cy="68" rx="7" ry="5" fill="${cat.belly}" stroke="${stroke}" stroke-width="2.3"/>
+        <ellipse cx="67" cy="68" rx="7" ry="5" fill="${cat.belly}" stroke="${stroke}" stroke-width="2.3"/>
+        <ellipse cx="38" cy="84" rx="7" ry="5" fill="${cat.belly}" stroke="${stroke}" stroke-width="2.3"/>
+        <ellipse cx="62" cy="84" rx="7" ry="5" fill="${cat.belly}" stroke="${stroke}" stroke-width="2.3"/>
+      `
+      : `
+        <ellipse cx="39" cy="83" rx="7.5" ry="5.5" fill="${cat.belly}" stroke="${stroke}" stroke-width="2.3"/>
+        <ellipse cx="61" cy="83" rx="7.5" ry="5.5" fill="${cat.belly}" stroke="${stroke}" stroke-width="2.3"/>
+      `;
+
+    // 髒髒泥巴 & 小樹葉
+    const dirtyOverlay = isDirty ? `
+      <g opacity="0.82">
+        <ellipse cx="30" cy="54" rx="5.5" ry="3.2" fill="#9E7B56" transform="rotate(-18 30 54)"/>
+        <ellipse cx="66" cy="70" rx="6.5" ry="4" fill="#8C6A46" transform="rotate(15 66 70)"/>
+        <circle cx="58" cy="36" r="3" fill="#9E7B56"/>
+        <path d="M52 24 C56 14, 67 16, 62 25 C58 26, 54 25, 52 24 Z" fill="#7BC96F" stroke="#4D8C44" stroke-width="1.6"/>
+      </g>
+    ` : '';
+
+    // 泡泡覆蓋
+    const soapOverlay = isSoapy ? `
+      <g>
+        <circle cx="34" cy="34" r="9" fill="#E3F6FF" stroke="#7CC8F8" stroke-width="2" opacity="0.92"/>
+        <circle cx="48" cy="27" r="10" fill="#FFFFFF" stroke="#7CC8F8" stroke-width="2" opacity="0.92"/>
+        <circle cx="64" cy="34" r="8" fill="#E3F6FF" stroke="#7CC8F8" stroke-width="2" opacity="0.92"/>
+        <circle cx="32" cy="68" r="8" fill="#FFFFFF" stroke="#7CC8F8" stroke-width="2" opacity="0.9"/>
+        <circle cx="68" cy="68" r="9" fill="#E3F6FF" stroke="#7CC8F8" stroke-width="2" opacity="0.9"/>
+      </g>
+    ` : '';
+
+    // 亮晶晶特效
+    const sparkleOverlay = (state === 'happy' || state === 'pet') ? `
+      <g fill="#FFD166">
+        <path d="M16 26l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/>
+        <path d="M84 22l1.6 4 4 1.6-4 1.6-1.6 4-1.6-4-4-1.6 4-1.6z"/>
+      </g>
+    ` : '';
+
+    return `
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <!-- 影子 -->
+        <ellipse cx="50" cy="88" rx="${isDrag ? 16 : 28}" ry="7" fill="rgba(92,64,51,0.14)"/>
+        ${tailSVG}
+        <!-- 身體 -->
+        <ellipse cx="50" cy="70" rx="23" ry="18" fill="${cat.body}" stroke="${stroke}" stroke-width="2.6"/>
+        <ellipse cx="50" cy="73" rx="13" ry="11" fill="${cat.belly}" opacity="0.9"/>
+        <!-- 耳朵 -->
+        <path d="${earLeft}" fill="${cat.body}" stroke="${stroke}" stroke-width="2.6" stroke-linejoin="round"/>
+        <path d="${earRight}" fill="${cat.body}" stroke="${stroke}" stroke-width="2.6" stroke-linejoin="round"/>
+        <path d="${earInnerLeft}" fill="${cat.earInner}"/>
+        <path d="${earInnerRight}" fill="${cat.earInner}"/>
+        <!-- 頭 -->
+        <ellipse cx="50" cy="45" rx="26" ry="22" fill="${cat.body}" stroke="${stroke}" stroke-width="2.6"/>
+        ${patternSVG}
+        <!-- 腮紅 -->
+        <ellipse cx="31" cy="51" rx="4.5" ry="2.6" fill="#FF9EB0" opacity="${isHappy ? 0.9 : 0.55}"/>
+        <ellipse cx="69" cy="51" rx="4.5" ry="2.6" fill="#FF9EB0" opacity="${isHappy ? 0.9 : 0.55}"/>
+        <!-- 鼻子 -->
+        <polygon points="47.5,49.5 52.5,49.5 50,52.2" fill="#FF8FA3"/>
+        ${eyesSVG}
+        ${mouthSVG}
+        <!-- 鬍鬚 -->
+        <g stroke="${stroke}" stroke-width="1.6" stroke-linecap="round" opacity="0.65">
+          <line x1="20" y1="47" x2="29" y2="48"/>
+          <line x1="19" y1="52" x2="29" y2="52"/>
+          <line x1="80" y1="47" x2="71" y2="48"/>
+          <line x1="81" y1="52" x2="71" y2="52"/>
+        </g>
+        ${pawsSVG}
+        ${dirtyOverlay}
+        ${soapOverlay}
+        ${sparkleOverlay}
+      </svg>
+    `;
+  }
+
+  function renderFurnitureSVG(id) {
+    const s = '#5C4033';
+    switch (id) {
+      case 'box':
+        return `<svg viewBox="0 0 100 84">
+          <ellipse cx="50" cy="74" rx="40" ry="8" fill="rgba(92,64,51,0.14)"/>
+          <polygon points="14,34 86,34 82,72 18,72" fill="#E6B88A" stroke="${s}" stroke-width="3" stroke-linejoin="round"/>
+          <polygon points="14,34 4,22 44,22 50,34" fill="#F2CBA2" stroke="${s}" stroke-width="3" stroke-linejoin="round"/>
+          <polygon points="86,34 96,22 56,22 50,34" fill="#F2CBA2" stroke="${s}" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M40 52c0-4 3-7 6-7 2 0 3.5 1 4 2.5.5-1.5 2-2.5 4-2.5 3 0 6 3 6 7 0 6-10 11-10 11s-10-5-10-11z" fill="#FF8FA3"/>
+        </svg>`;
+      case 'cushion':
+        return `<svg viewBox="0 0 100 68">
+          <ellipse cx="50" cy="56" rx="44" ry="10" fill="rgba(92,64,51,0.14)"/>
+          <ellipse cx="50" cy="38" rx="42" ry="22" fill="#FF9EB0" stroke="${s}" stroke-width="3"/>
+          <ellipse cx="50" cy="34" rx="30" ry="13" fill="#FFC2CE"/>
+          <circle cx="34" cy="34" r="3" fill="#FFF3B0"/><circle cx="50" cy="30" r="3" fill="#FFF3B0"/><circle cx="66" cy="34" r="3" fill="#FFF3B0"/>
+        </svg>`;
+      case 'bowl':
+        return `<svg viewBox="0 0 90 68">
+          <ellipse cx="45" cy="56" rx="34" ry="8" fill="rgba(92,64,51,0.14)"/>
+          <path d="M16 32h58l-6 22H22z" fill="#8CD4F5" stroke="${s}" stroke-width="3" stroke-linejoin="round"/>
+          <ellipse cx="45" cy="32" rx="29" ry="9" fill="#FFE0B5" stroke="${s}" stroke-width="3"/>
+          <path d="M30 31c4-5 12-5 16 0l5-3v7l-5-3c-4 4-12 4-16-1z" fill="#FF9F5A" stroke="${s}" stroke-width="1.8"/>
+          <circle cx="45" cy="44" r="4" fill="#FFFFFF"/>
+        </svg>`;
+      case 'yarn':
+        return `<svg viewBox="0 0 96 80">
+          <ellipse cx="48" cy="68" rx="36" ry="8" fill="rgba(92,64,51,0.14)"/>
+          <path d="M16 36h64l-8 30H24z" fill="#D9A373" stroke="${s}" stroke-width="3" stroke-linejoin="round"/>
+          <circle cx="34" cy="30" r="14" fill="#FF8FA3" stroke="${s}" stroke-width="2.6"/>
+          <circle cx="58" cy="28" r="15" fill="#9AD5FF" stroke="${s}" stroke-width="2.6"/>
+          <circle cx="46" cy="34" r="13" fill="#FFD166" stroke="${s}" stroke-width="2.6"/>
+          <path d="M26 26q8 4 16 0M50 22q10 5 16 0M38 34q8 5 16 0" stroke="#FFFFFF" stroke-width="2" fill="none"/>
+        </svg>`;
+      case 'scratch':
+        return `<svg viewBox="0 0 84 110">
+          <ellipse cx="42" cy="98" rx="32" ry="8" fill="rgba(92,64,51,0.14)"/>
+          <ellipse cx="42" cy="94" rx="28" ry="10" fill="#F0C99E" stroke="${s}" stroke-width="3"/>
+          <rect x="33" y="22" width="18" height="72" rx="9" fill="#82D18E" stroke="${s}" stroke-width="3"/>
+          <path d="M33 56H20a6 6 0 0 1-6-6V38a6 6 0 0 1 12 0v6h7" fill="#82D18E" stroke="${s}" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M51 48h12a6 6 0 0 0 6-6V32a6 6 0 0 0-12 0v5h-6" fill="#82D18E" stroke="${s}" stroke-width="3" stroke-linejoin="round"/>
+          <circle cx="42" cy="20" r="6" fill="#FF9EB0" stroke="${s}" stroke-width="2.4"/>
+        </svg>`;
+      case 'rug':
+        return `<svg viewBox="0 0 140 76">
+          <ellipse cx="70" cy="38" rx="64" ry="30" fill="#A6C8FF" stroke="${s}" stroke-width="3"/>
+          <ellipse cx="70" cy="38" rx="52" ry="22" fill="#C7DEFF"/>
+          <path d="M44 34l3 6 6 1-4.5 4 1 6-5.5-3-5.5 3 1-6-4.5-4 6-1z" fill="#FFE066"/>
+          <path d="M95 28a10 10 0 1 0 10 14 8 8 0 1 1-10-14z" fill="#FFE066"/>
+          <circle cx="70" cy="46" r="3" fill="#FFFFFF"/>
+        </svg>`;
+      case 'tree':
+        return `<svg viewBox="0 0 110 140">
+          <ellipse cx="55" cy="130" rx="42" ry="8" fill="rgba(92,64,51,0.14)"/>
+          <rect x="18" y="116" width="74" height="14" rx="7" fill="#E6B88A" stroke="${s}" stroke-width="3"/>
+          <rect x="46" y="42" width="18" height="76" fill="#D9A373" stroke="${s}" stroke-width="3"/>
+          <rect x="14" y="72" width="44" height="12" rx="6" fill="#FFE5D4" stroke="${s}" stroke-width="3"/>
+          <rect x="54" y="54" width="42" height="12" rx="6" fill="#FFE5D4" stroke="${s}" stroke-width="3"/>
+          <rect x="26" y="22" width="58" height="24" rx="12" fill="#FF9EB0" stroke="${s}" stroke-width="3"/>
+          <ellipse cx="55" cy="24" rx="22" ry="7" fill="#FFC8D2"/>
+          <line x1="76" y1="66" x2="76" y2="86" stroke="${s}" stroke-width="2"/>
+          <circle cx="76" cy="90" r="6" fill="#FFD166" stroke="${s}" stroke-width="2.2"/>
+        </svg>`;
+      case 'tent':
+        return `<svg viewBox="0 0 110 102">
+          <ellipse cx="55" cy="90" rx="44" ry="9" fill="rgba(92,64,51,0.14)"/>
+          <polygon points="55,12 12,88 98,88" fill="#FFF3C4" stroke="${s}" stroke-width="3" stroke-linejoin="round"/>
+          <polygon points="55,12 36,88 74,88" fill="#FFE082"/>
+          <path d="M55 44 L38 88 L72 88 Z" fill="#8A6A5A"/>
+          <circle cx="55" cy="10" r="6" fill="#FF8FA3" stroke="${s}" stroke-width="2.4"/>
+        </svg>`;
+      default:
+        return '';
+    }
+  }
+
+  function renderTileSVG(type) {
+    const s = '#5C4033';
+    switch (type) {
+      case 0: // 小魚乾
+        return `<svg viewBox="0 0 48 48"><path d="M9 24c5-10 17-12 25-3l7-5v16l-7-5c-8 9-20 7-25-3z" fill="#FFB36B" stroke="${s}" stroke-width="2.5" stroke-linejoin="round"/><circle cx="16" cy="22" r="2.3" fill="${s}"/></svg>`;
+      case 1: // 毛線球
+        return `<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="16" fill="#FF8FA3" stroke="${s}" stroke-width="2.5"/><path d="M12 20q12 6 24 0M11 27q13 6 26 0M20 9q6 14 0 30" stroke="#FFF" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>`;
+      case 2: // 貓掌
+        return `<svg viewBox="0 0 48 48"><ellipse cx="24" cy="30" rx="10" ry="8" fill="#8CE0C0" stroke="${s}" stroke-width="2.4"/><circle cx="13" cy="20" r="4.2" fill="#8CE0C0" stroke="${s}" stroke-width="2.2"/><circle cx="21" cy="14" r="4.2" fill="#8CE0C0" stroke="${s}" stroke-width="2.2"/><circle cx="29" cy="14" r="4.2" fill="#8CE0C0" stroke="${s}" stroke-width="2.2"/><circle cx="36" cy="20" r="4.2" fill="#8CE0C0" stroke="${s}" stroke-width="2.2"/></svg>`;
+      case 3: // 牛奶瓶
+        return `<svg viewBox="0 0 48 48"><rect x="15" y="16" width="18" height="24" rx="5" fill="#9AD5FF" stroke="${s}" stroke-width="2.5"/><rect x="18" y="8" width="12" height="8" rx="3" fill="#FFF" stroke="${s}" stroke-width="2.5"/><rect x="18" y="23" width="12" height="9" rx="2" fill="#FFF"/></svg>`;
+      case 4: // 金色鈴鐺
+        return `<svg viewBox="0 0 48 48"><circle cx="24" cy="25" r="15" fill="#FFD166" stroke="${s}" stroke-width="2.5"/><line x1="10" y1="25" x2="38" y2="25" stroke="${s}" stroke-width="2.4"/><circle cx="24" cy="30" r="3" fill="${s}"/><rect x="20" y="7" width="8" height="5" rx="2.5" fill="#FF8FA3" stroke="${s}" stroke-width="2"/></svg>`;
+      default:
+        return '';
+    }
+  }
+
+  /* =========================================================================
+     4. 狀態管理與 localStorage 自動存檔
+     ========================================================================= */
+  const SAVE_KEY = 'cat_rescue_kids_save_v1';
+
+  const DEFAULT_STATE = () => ({
+    coins: 60,
+    hearts: 20,
+    rescuedIds: [],           // 已解鎖入住的貓咪 ID
+    visitorRescues: 0,        // 全數救援後的額外訪客次數
+    ownedFurniture: ['box'],  // 預設送一個溫馨紙箱
+    furniturePos: {
+      box: { x: 25, y: 74 }
+    },
+    currentStrayId: 'orange', // 正在門口等待的小貓
+    careDone: { bath: false, feed: false, brush: false },
+    soundEnabled: true
+  });
+
+  let state = loadState();
+  let decorateMode = false;
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return DEFAULT_STATE();
+      const parsed = JSON.parse(raw);
+      return {
+        ...DEFAULT_STATE(),
+        ...parsed,
+        careDone: { bath: false, feed: false, brush: false, ...(parsed.careDone || {}) },
+        furniturePos: { box: { x: 25, y: 74 }, ...(parsed.furniturePos || {}) }
+      };
+    } catch {
+      return DEFAULT_STATE();
+    }
+  }
+
+  let saveToastTimer = null;
+  function saveState(silent = true) {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+      if (!silent) showToast('💾 已自動存檔');
+    } catch {
+      // ignore storage quota errors
+    }
+  }
+
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(saveToastTimer);
+    saveToastTimer = setTimeout(() => el.classList.remove('show'), 1800);
+  }
+
+  /* =========================================================================
+     5. HUD 與飄浮特效
+     ========================================================================= */
+  function updateHUD(bumpType = null) {
+    document.getElementById('coin-count').textContent = state.coins;
+    document.getElementById('heart-count').textContent = state.hearts;
+    document.getElementById('cat-count').textContent = `${state.rescuedIds.length}/${CAT_CATALOG.length}`;
+    Sound.enabled = state.soundEnabled;
+    updateSoundIcon();
+
+    if (bumpType) {
+      const pill = document.getElementById(bumpType + '-pill');
+      if (pill) {
+        pill.classList.remove('bump');
+        void pill.offsetWidth;
+        pill.classList.add('bump');
+        setTimeout(() => pill.classList.remove('bump'), 260);
+      }
+    }
+
+    const stray = getCatDef(state.currentStrayId);
+    const doorText = document.getElementById('door-bell-text');
+    doorText.textContent = state.rescuedIds.length < CAT_CATALOG.length
+      ? `門口有「${stray.name}」來了！`
+      : `可愛小貓來拜訪囉！`;
+  }
+
+  function updateSoundIcon() {
+    const icon = document.getElementById('sound-icon');
+    if (state.soundEnabled) {
+      icon.innerHTML = `<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="#FF9EB0" stroke="#5C4033"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.8 5.8a9 9 0 0 1 0 12.4"/>`;
+    } else {
+      icon.innerHTML = `<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="#DDD" stroke="#5C4033"/><line x1="16" y1="9" x2="22" y2="15"/><line x1="22" y1="9" x2="16" y2="15"/>`;
+    }
+  }
+
+  function spawnFloatFX(container, x, y, text, color = '#FF6B8A') {
+    const el = document.createElement('div');
+    el.className = 'float-fx';
+    el.textContent = text;
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
+    el.style.color = color;
+    container.appendChild(el);
+    setTimeout(() => el.remove(), 1000);
+  }
+
+  function getCatDef(id) {
+    return CAT_CATALOG.find(c => c.id === id) || CAT_CATALOG[0];
+  }
+
+  /* =========================================================================
+     6. 貓咪之家：家具擺放與貓咪自由散步、翻滾、打盹、摸頭、拖曳
+     ========================================================================= */
+  const homeStage = document.getElementById('home-stage');
+  const furnitureLayer = document.getElementById('furniture-layer');
+  const catLayer = document.getElementById('cat-layer');
+  const fxLayer = document.getElementById('fx-layer');
+
+  const homeCats = []; // { id, def, el, wrap, x, y, targetX, targetY, mode, timer, faceLeft, dragging, lastPetAt }
+
+  function renderFurniture() {
+    furnitureLayer.innerHTML = '';
+    state.ownedFurniture.forEach(fid => {
+      const def = FURNITURE_CATALOG.find(f => f.id === fid);
+      if (!def) return;
+      const pos = state.furniturePos[fid] || { x: def.defaultX, y: def.defaultY };
+      const el = document.createElement('div');
+      el.className = 'furniture-item' + (decorateMode ? ' decorate-mode' : '');
+      el.dataset.fid = fid;
+      el.style.width = def.w + 'px';
+      el.style.height = def.h + 'px';
+      el.style.left = pos.x + '%';
+      el.style.top = pos.y + '%';
+      el.style.zIndex = def.isFloorRug ? 1 : Math.round(pos.y * 0.1) + 2;
+      el.innerHTML = renderFurnitureSVG(fid);
+      bindFurnitureDrag(el, fid, def);
+      furnitureLayer.appendChild(el);
+    });
+  }
+
+  function bindFurnitureDrag(el, fid, def) {
+    let dragging = false;
+    let moved = false;
+
+    el.addEventListener('pointerdown', (e) => {
+      if (!decorateMode) {
+        // 非佈置模式：輕點家具搖晃互動
+        Sound.tone(540, 0.08, 'triangle', 0.08, 660);
+        el.classList.remove('pop');
+        void el.offsetWidth;
+        el.classList.add('pop');
+        return;
+      }
+      e.stopPropagation();
+      dragging = true;
+      moved = false;
+      el.classList.add('dragging');
+      el.setPointerCapture(e.pointerId);
+    });
+
+    el.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      moved = true;
+      const rect = homeStage.getBoundingClientRect();
+      const px = Math.max(12, Math.min(88, ((e.clientX - rect.left) / rect.width) * 100));
+      const py = Math.max(52, Math.min(90, ((e.clientY - rect.top) / rect.height) * 100));
+      el.style.left = px + '%';
+      el.style.top = py + '%';
+      state.furniturePos[fid] = { x: Math.round(px * 10) / 10, y: Math.round(py * 10) / 10 };
+    });
+
+    const endDrag = (e) => {
+      if (!dragging) return;
+      dragging = false;
+      el.classList.remove('dragging');
+      if (moved) {
+        el.style.zIndex = def.isFloorRug ? 1 : Math.round(state.furniturePos[fid].y * 0.1) + 2;
+        Sound.tone(620, 0.08, 'sine', 0.09);
+        saveState(true);
+      }
+    };
+    el.addEventListener('pointerup', endDrag);
+    el.addEventListener('pointercancel', endDrag);
+  }
+
+  function syncHomeCats() {
+    // 移除不在清單中的（例如重置後）
+    for (let i = homeCats.length - 1; i >= 0; i--) {
+      if (!state.rescuedIds.includes(homeCats[i].id)) {
+        homeCats[i].el.remove();
+        homeCats.splice(i, 1);
+      }
+    }
+
+    // 新增已救援的小貓
+    state.rescuedIds.forEach((cid, idx) => {
+      if (homeCats.some(c => c.id === cid)) return;
+      const def = getCatDef(cid);
+      const el = document.createElement('div');
+      el.className = 'home-cat';
+      const wrap = document.createElement('div');
+      wrap.className = 'cat-svg-wrap';
+      wrap.innerHTML = renderCatSVG(def, 'idle');
+      const tag = document.createElement('div');
+      tag.className = 'cat-name-tag';
+      tag.textContent = def.name;
+      el.appendChild(wrap);
+      el.appendChild(tag);
+      catLayer.appendChild(el);
+
+      const startX = 24 + ((idx * 19) % 54);
+      const startY = 60 + ((idx * 13) % 26);
+
+      const catObj = {
+        id: cid,
+        def,
+        el,
+        wrap,
+        x: startX,
+        y: startY,
+        targetX: startX,
+        targetY: startY,
+        mode: 'idle',
+        timer: 1.2 + Math.random() * 2,
+        faceLeft: false,
+        dragging: false,
+        lastPetAt: 0,
+        zzzEl: null
+      };
+
+      bindCatInteraction(catObj);
+      homeCats.push(catObj);
+      applyCatPosition(catObj);
+    });
+
+    const tip = document.getElementById('room-tip');
+    tip.textContent = homeCats.length === 0
+      ? '先點左上角「門口有小貓來了」，救援第一隻小貓吧！'
+      : decorateMode
+        ? '現在可以拖曳家具自由佈置房間喔！'
+        : '點小貓摸頭會呼嚕，也可以抱起牠放到家具上玩！';
+  }
+
+  function setCatVisual(catObj, visualState) {
+    catObj.wrap.innerHTML = renderCatSVG(catObj.def, visualState);
+    if (visualState === 'sleep') {
+      if (!catObj.zzzEl) {
+        const z = document.createElement('div');
+        z.className = 'cat-zzz';
+        z.textContent = 'Zzz';
+        catObj.el.appendChild(z);
+        catObj.zzzEl = z;
+      }
+    } else if (catObj.zzzEl) {
+      catObj.zzzEl.remove();
+      catObj.zzzEl = null;
+    }
+  }
+
+  function applyCatPosition(catObj) {
+    catObj.el.style.left = catObj.x + '%';
+    catObj.el.style.top = catObj.y + '%';
+    if (!catObj.dragging) {
+      catObj.el.style.zIndex = Math.round(catObj.y * 0.2) + 5;
+    }
+    catObj.el.classList.toggle('face-left', catObj.faceLeft);
+    catObj.el.classList.toggle('walking', catObj.mode === 'walk');
+    catObj.el.classList.toggle('rolling', catObj.mode === 'roll');
+    catObj.el.classList.toggle('purring', catObj.mode === 'pet');
+  }
+
+  function bindCatInteraction(catObj) {
+    let startClientX = 0;
+    let startClientY = 0;
+    let pointerActive = false;
+    let isDragging = false;
+
+    catObj.el.addEventListener('pointerdown', (e) => {
+      if (decorateMode) return;
+      e.stopPropagation();
+      pointerActive = true;
+      isDragging = false;
+      startClientX = e.clientX;
+      startClientY = e.clientY;
+      catObj.el.setPointerCapture(e.pointerId);
+    });
+
+    catObj.el.addEventListener('pointermove', (e) => {
+      if (!pointerActive) return;
+      const dist = Math.hypot(e.clientX - startClientX, e.clientY - startClientY);
+      if (!isDragging && dist > 10) {
+        isDragging = true;
+        catObj.dragging = true;
+        catObj.mode = 'drag';
+        catObj.el.classList.add('dragging');
+        setCatVisual(catObj, 'drag');
+        Sound.meow(catObj.def.pitch * 1.08);
+      }
+      if (isDragging) {
+        const rect = homeStage.getBoundingClientRect();
+        catObj.x = Math.max(10, Math.min(90, ((e.clientX - rect.left) / rect.width) * 100));
+        catObj.y = Math.max(46, Math.min(92, ((e.clientY - rect.top) / rect.height) * 100));
+        applyCatPosition(catObj);
+      }
+    });
+
+    const release = (e) => {
+      if (!pointerActive) return;
+      pointerActive = false;
+      const rect = homeStage.getBoundingClientRect();
+      const fxX = (catObj.x / 100) * rect.width;
+      const fxY = (catObj.y / 100) * rect.height - 46;
+
+      if (isDragging) {
+        isDragging = false;
+        catObj.dragging = false;
+        catObj.el.classList.remove('dragging');
+        // 落在合理地板範圍
+        catObj.y = Math.max(54, Math.min(90, catObj.y));
+
+        // 檢查是否放到家具附近
+        const nearFurn = state.ownedFurniture.find(fid => {
+          const p = state.furniturePos[fid];
+          return p && Math.hypot(p.x - catObj.x, p.y - catObj.y) < 15;
+        });
+
+        if (nearFurn) {
+          catObj.mode = 'sleep';
+          catObj.timer = 5.5;
+          setCatVisual(catObj, 'sleep');
+          Sound.purr();
+          spawnFloatFX(fxLayer, fxX, fxY, '好舒服～💖', '#FF6B8A');
+        } else {
+          catObj.mode = 'idle';
+          catObj.timer = 2.2;
+          setCatVisual(catObj, 'idle');
+          Sound.tone(480, 0.08, 'sine', 0.09);
+        }
+        applyCatPosition(catObj);
+      } else {
+        // 摸頭呼嚕互動！
+        catObj.mode = 'pet';
+        catObj.timer = 1.6;
+        setCatVisual(catObj, 'pet');
+        applyCatPosition(catObj);
+        Sound.purr();
+        if (Math.random() < 0.55) Sound.meow(catObj.def.pitch);
+
+        const now = Date.now();
+        if (now - catObj.lastPetAt > 1200) {
+          catObj.lastPetAt = now;
+          state.hearts += 1;
+          updateHUD('heart');
+          saveState(true);
+          spawnFloatFX(fxLayer, fxX, fxY, '呼嚕～ +1💖', '#FF6B8A');
+        } else {
+          spawnFloatFX(fxLayer, fxX, fxY, '💖', '#FF6B8A');
+        }
+      }
+    };
+
+    catObj.el.addEventListener('pointerup', release);
+    catObj.el.addEventListener('pointercancel', release);
+  }
+
+  // 主房間動畫迴圈
+  let lastFrameTime = performance.now();
+  function homeLoop(now) {
+    const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+    lastFrameTime = now;
+
+    homeCats.forEach(cat => {
+      if (cat.dragging) return;
+      cat.timer -= dt;
+
+      if (cat.mode === 'walk') {
+        const dx = cat.targetX - cat.x;
+        const dy = cat.targetY - cat.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 1.2) {
+          cat.x = cat.targetX;
+          cat.y = cat.targetY;
+          pickNextCatBehavior(cat);
+        } else {
+          const speed = 11.5; // 百分比/秒
+          cat.x += (dx / dist) * speed * dt;
+          cat.y += (dy / dist) * speed * dt;
+          cat.faceLeft = dx < 0;
+        }
+        applyCatPosition(cat);
+      } else if (cat.timer <= 0) {
+        pickNextCatBehavior(cat);
+      }
+    });
+
+    requestAnimationFrame(homeLoop);
+  }
+
+  function pickNextCatBehavior(cat) {
+    const roll = Math.random();
+    if (roll < 0.52) {
+      // 散步（有機會走向家具）
+      cat.mode = 'walk';
+      if (state.ownedFurniture.length > 0 && Math.random() < 0.45) {
+        const fid = state.ownedFurniture[Math.floor(Math.random() * state.ownedFurniture.length)];
+        const p = state.furniturePos[fid];
+        cat.targetX = Math.max(14, Math.min(86, p.x + (Math.random() * 10 - 5)));
+        cat.targetY = Math.max(56, Math.min(88, p.y + (Math.random() * 8 - 4)));
+      } else {
+        cat.targetX = 14 + Math.random() * 72;
+        cat.targetY = 56 + Math.random() * 32;
+      }
+      cat.timer = 6;
+      setCatVisual(cat, 'idle');
+    } else if (roll < 0.72) {
+      // 打盹
+      cat.mode = 'sleep';
+      cat.timer = 3.5 + Math.random() * 3;
+      setCatVisual(cat, 'sleep');
+    } else if (roll < 0.88) {
+      // 翻滾撒嬌
+      cat.mode = 'roll';
+      cat.timer = 2.4 + Math.random() * 1.5;
+      setCatVisual(cat, 'roll');
+    } else {
+      // 靜靜坐著看你
+      cat.mode = 'idle';
+      cat.timer = 2.0 + Math.random() * 2;
+      setCatVisual(cat, 'idle');
+    }
+    applyCatPosition(cat);
+  }
+
+  /* =========================================================================
+     7. 門口救援與溫馨照顧系統
+     ========================================================================= */
+  let selectedCareTool = 'bath';
+  let toolTapProgress = { bath: 0, feed: 0, brush: 0 };
+
+  function openRescueModal() {
+    selectedCareTool = !state.careDone.bath ? 'bath' : !state.careDone.feed ? 'feed' : 'brush';
+    toolTapProgress = {
+      bath: state.careDone.bath ? 3 : 0,
+      feed: state.careDone.feed ? 3 : 0,
+      brush: state.careDone.brush ? 3 : 0
+    };
+    renderRescueUI();
+    openModal('modal-rescue');
+    const stray = getCatDef(state.currentStrayId);
+    Sound.meow(stray.pitch * 0.92);
+  }
+
+  function renderRescueUI() {
+    const stray = getCatDef(state.currentStrayId);
+    const doneCount = ['bath', 'feed', 'brush'].filter(k => state.careDone[k]).length;
+    const allDone = doneCount === 3;
+
+    // 3 顆進度愛心
+    const bar = document.getElementById('rescue-hearts-bar');
+    bar.innerHTML = [0, 1, 2].map(i => `
+      <svg class="care-heart ${i < doneCount ? 'done' : ''}" viewBox="0 0 32 32">
+        <path d="M16 27s-11-6.8-11-14.2C5 8.6 8.2 5.5 12 5.5c2.2 0 4 1.2 4 2.8 0-1.6 1.8-2.8 4-2.8 3.8 0 7 3.1 7 7.3C27 20.2 16 27 16 27z"
+          fill="${i < doneCount ? '#FF7B93' : '#EFE0D0'}" stroke="${i < doneCount ? '#D95E76' : '#D5C0AA'}" stroke-width="2.2"/>
+      </svg>
+    `).join('');
+
+    // 貓咪模樣
+    let visual = 'dirty';
+    if (allDone) visual = 'happy';
+    else if (state.careDone.bath) visual = 'idle';
+    else if (toolTapProgress.bath > 0) visual = 'soapy';
+
+    document.getElementById('rescue-cat-svg').innerHTML = renderCatSVG(stray, visual);
+
+    // 進度條
+    const totalSteps = toolTapProgress.bath + toolTapProgress.feed + toolTapProgress.brush;
+    document.getElementById('care-progress-fill').style.width = Math.round((totalSteps / 9) * 100) + '%';
+
+    // 對話提示
+    const speech = document.getElementById('rescue-speech');
+    if (allDone) {
+      speech.textContent = `喵～謝謝你！我是「${stray.name}」，我變亮晶晶囉！✨`;
+    } else if (selectedCareTool === 'bath') {
+      speech.textContent = state.careDone.bath ? '洗得好香喔！換試試其他道具吧～' : '點一點或搓一搓小貓，幫牠泡泡洗澡！🫧';
+    } else if (selectedCareTool === 'feed') {
+      speech.textContent = state.careDone.feed ? '吃得好飽喔！換試試其他道具吧～' : '點點小貓，餵牠吃香噴噴的小魚乾！🐟';
+    } else {
+      speech.textContent = state.careDone.brush ? '毛變得好柔順喔！' : '輕輕點小貓幫牠梳毛，變回毛茸茸！🪮';
+    }
+
+    // 工具按鈕狀態
+    document.querySelectorAll('.care-tool-btn').forEach(btn => {
+      const t = btn.dataset.tool;
+      btn.classList.toggle('selected', !allDone && selectedCareTool === t);
+      btn.classList.toggle('completed', !!state.careDone[t]);
+    });
+
+    // 入住按鈕
+    const adoptBtn = document.getElementById('rescue-adopt-btn');
+    adoptBtn.style.display = allDone ? 'block' : 'none';
+    const isNew = !state.rescuedIds.includes(stray.id);
+    adoptBtn.textContent = isNew
+      ? `✨ 歡迎「${stray.name}」入住並解鎖圖鑑！`
+      : `💖 送「${stray.name}」開開心心回家（+25 金幣）`;
+  }
+
+  document.querySelectorAll('.care-tool-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      selectedCareTool = btn.dataset.tool;
+      Sound.tone(580, 0.08, 'sine', 0.09);
+      renderRescueUI();
+    });
+  });
+
+  // 在小貓身上點擊或滑動進行照顧
+  const rescueCatBox = document.getElementById('rescue-cat-box');
+  let lastRubAt = 0;
+
+  function applyCareInteraction(clientX, clientY) {
+    const doneCount = ['bath', 'feed', 'brush'].filter(k => state.careDone[k]).length;
+    if (doneCount === 3) {
+      Sound.purr();
+      return;
+    }
+
+    // 若目前選的工具已完成，自動切換到下一個未完成的工具
+    if (state.careDone[selectedCareTool]) {
+      const next = ['bath', 'feed', 'brush'].find(k => !state.careDone[k]);
+      if (next) selectedCareTool = next;
+    }
+
+    const tool = selectedCareTool;
+    const rect = rescueCatBox.getBoundingClientRect();
+    const fxX = clientX ? clientX - rect.left : rect.width / 2;
+    const fxY = clientY ? clientY - rect.top : rect.height / 2;
+    const fxContainer = document.getElementById('rescue-bubble-fx');
+    const stray = getCatDef(state.currentStrayId);
+
+    toolTapProgress[tool] = Math.min(3, toolTapProgress[tool] + 1);
+
+    if (tool === 'bath') {
+      Sound.bubble();
+      spawnFloatFX(fxContainer, fxX, fxY, '🫧', '#5FA8E0');
+      document.getElementById('rescue-cat-svg').innerHTML = renderCatSVG(stray, 'soapy');
+    } else if (tool === 'feed') {
+      Sound.crunch();
+      spawnFloatFX(fxContainer, fxX, fxY, '🐟 嚼嚼', '#E08A38');
+      document.getElementById('rescue-cat-svg').innerHTML = renderCatSVG(stray, 'eating');
+    } else {
+      Sound.brush();
+      spawnFloatFX(fxContainer, fxX, fxY, '✨ 柔順', '#E0667E');
+      document.getElementById('rescue-cat-svg').innerHTML = renderCatSVG(stray, 'pet');
+    }
+
+    if (toolTapProgress[tool] >= 3 && !state.careDone[tool]) {
+      state.careDone[tool] = true;
+      Sound.coin();
+      spawnFloatFX(fxContainer, rect.width / 2, 42, '好棒！💖', '#FF6B8A');
+      // 自動跳到下一個未完成的道具
+      const next = ['bath', 'feed', 'brush'].find(k => !state.careDone[k]);
+      if (next) selectedCareTool = next;
+      saveState(true);
+    }
+
+    setTimeout(() => {
+      renderRescueUI();
+      const nowAllDone = state.careDone.bath && state.careDone.feed && state.careDone.brush;
+      if (nowAllDone) {
+        Sound.fanfare();
+        launchFireworks(26);
+      }
+    }, 240);
+  }
+
+  rescueCatBox.addEventListener('pointerdown', (e) => {
+    lastRubAt = Date.now();
+    applyCareInteraction(e.clientX, e.clientY);
+  });
+
+  rescueCatBox.addEventListener('pointermove', (e) => {
+    if (e.buttons === 0 && e.pointerType === 'mouse') return;
+    const now = Date.now();
+    if (now - lastRubAt > 360) {
+      lastRubAt = now;
+      applyCareInteraction(e.clientX, e.clientY);
+    }
+  });
+
+  document.getElementById('rescue-adopt-btn').addEventListener('click', () => {
+    const stray = getCatDef(state.currentStrayId);
+    const isNew = !state.rescuedIds.includes(stray.id);
+
+    if (isNew) {
+      state.rescuedIds.push(stray.id);
+      state.coins += 25;
+      state.hearts += 10;
+      showToast(`🎉 「${stray.name}」入住貓咪之家，圖鑑已解鎖！`);
+    } else {
+      state.visitorRescues += 1;
+      state.coins += 25;
+      state.hearts += 10;
+      showToast(`💖 照顧完成！獲得 +25 金幣、+10 愛心`);
+    }
+
+    // 安排下一隻來到門口的小貓
+    const remaining = CAT_CATALOG.filter(c => !state.rescuedIds.includes(c.id));
+    if (remaining.length > 0) {
+      state.currentStrayId = remaining[0].id;
+    } else {
+      const randomCat = CAT_CATALOG[Math.floor(Math.random() * CAT_CATALOG.length)];
+      state.currentStrayId = randomCat.id;
+    }
+    state.careDone = { bath: false, feed: false, brush: false };
+
+    Sound.fanfare();
+    saveState(true);
+    updateHUD('coin');
+    updateHUD('heart');
+    updateHUD('cat');
+    syncHomeCats();
+    closeModal('modal-rescue');
+    launchFireworks(30);
+  });
+
+  /* =========================================================================
+     8. 家具商店與貓咪圖鑑
+     ========================================================================= */
+  function renderShop() {
+    const grid = document.getElementById('shop-grid');
+    grid.innerHTML = FURNITURE_CATALOG.map(item => {
+      const owned = state.ownedFurniture.includes(item.id);
+      const isCoins = item.currency === 'coins';
+      const balance = isCoins ? state.coins : state.hearts;
+      const canBuy = !owned && balance >= item.cost;
+      const icon = isCoins ? '🪙' : '💖';
+
+      return `
+        <div class="item-card ${owned ? 'owned' : ''}">
+          <div class="item-preview">${renderFurnitureSVG(item.id)}</div>
+          <div class="item-name">${item.name}</div>
+          <div class="item-desc">${item.desc}</div>
+          <button class="buy-btn ${owned ? 'owned-btn' : canBuy ? '' : 'disabled'}"
+            data-buy="${item.id}" ${owned || !canBuy ? 'disabled' : ''}>
+            ${owned ? '✓ 已擺在房間' : `${icon} ${item.cost} 購買`}
+          </button>
+        </div>
+      `;
+    }).join('');
+
+    grid.querySelectorAll('[data-buy]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const fid = btn.dataset.buy;
+        const item = FURNITURE_CATALOG.find(f => f.id === fid);
+        if (!item || state.ownedFurniture.includes(fid)) return;
+
+        if (item.currency === 'coins') {
+          if (state.coins < item.cost) return;
+          state.coins -= item.cost;
+        } else {
+          if (state.hearts < item.cost) return;
+          state.hearts -= item.cost;
+        }
+
+        state.ownedFurniture.push(fid);
+        state.furniturePos[fid] = { x: item.defaultX, y: item.defaultY };
+        Sound.coin();
+        saveState(true);
+        updateHUD(item.currency === 'coins' ? 'coin' : 'heart');
+        renderFurniture();
+        renderShop();
+        showToast(`🛋️ 已買下「${item.name}」並放到房間囉！`);
+      });
+    });
+  }
+
+  function renderBook() {
+    const grid = document.getElementById('book-grid');
+    grid.innerHTML = CAT_CATALOG.map(cat => {
+      const unlocked = state.rescuedIds.includes(cat.id);
+      return `
+        <div class="item-card ${unlocked ? 'owned' : 'locked'}">
+          <div class="item-preview" style="${unlocked ? '' : 'filter: brightness(0.18) opacity(0.35);'}">
+            ${renderCatSVG(cat, unlocked ? 'happy' : 'idle')}
+          </div>
+          <div class="item-name">${unlocked ? cat.name : '？？？'}</div>
+          <div class="item-desc">${unlocked ? `${cat.breed}<br>${cat.trait}` : '還在門口等你救援喔！'}</div>
+          ${unlocked
+            ? `<button class="buy-btn owned-btn" data-meow="${cat.id}">🎵 喵一聲</button>`
+            : `<button class="buy-btn disabled" disabled>🔒 待救援</button>`
+          }
+        </div>
+      `;
+    }).join('');
+
+    grid.querySelectorAll('[data-meow]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const cat = getCatDef(btn.dataset.meow);
+        Sound.meow(cat.pitch);
+        showToast(`${cat.name}：喵嗚～最喜歡${cat.toy}了！`);
+      });
+    });
+  }
+
+  /* =========================================================================
+     9. 內建小遊戲模組（原版三消概念 - 兒童友善無時間限制，可輕鬆替換）
+     ========================================================================= */
+  const MiniGame = {
+    size: 5,
+    types: 5,
+    goalMatches: 6,
+    matchesDone: 0,
+    board: [],
+    selected: null,
+    busy: false,
+    hintTimer: null,
+
+    start() {
+      this.matchesDone = 0;
+      this.selected = null;
+      this.busy = false;
+      document.getElementById('mg-win-banner').classList.remove('show');
+      this.generateBoard();
+      this.renderPips();
+      this.renderBoard();
+      this.scheduleHint();
+    },
+
+    generateBoard() {
+      let tries = 0;
+      do {
+        this.board = Array.from({ length: this.size }, () =>
+          Array.from({ length: this.size }, () => Math.floor(Math.random() * this.types))
+        );
+        // 移除初始即連線
+        for (let r = 0; r < this.size; r++) {
+          for (let c = 0; c < this.size; c++) {
+            while (
+              (c >= 2 && this.board[r][c] === this.board[r][c - 1] && this.board[r][c] === this.board[r][c - 2]) ||
+              (r >= 2 && this.board[r][c] === this.board[r - 1][c] && this.board[r][c] === this.board[r - 2][c])
+            ) {
+              this.board[r][c] = (this.board[r][c] + 1) % this.types;
+            }
+          }
+        }
+        tries++;
+      } while (!this.findValidMove() && tries < 20);
+    },
+
+    renderPips() {
+      document.getElementById('mg-progress-text').textContent = `${this.matchesDone} / ${this.goalMatches}`;
+      const pips = document.getElementById('mg-pips');
+      pips.innerHTML = Array.from({ length: this.goalMatches }, (_, i) =>
+        `<div class="mg-pip ${i < this.matchesDone ? 'filled' : ''}"></div>`
+      ).join('');
+    },
+
+    renderBoard() {
+      const container = document.getElementById('mg-board');
+      container.innerHTML = '';
+      for (let r = 0; r < this.size; r++) {
+        for (let c = 0; c < this.size; c++) {
+          const tile = document.createElement('div');
+          tile.className = 'mg-tile';
+          tile.dataset.r = r;
+          tile.dataset.c = c;
+          if (this.selected && this.selected.r === r && this.selected.c === c) {
+            tile.classList.add('selected');
+          }
+          tile.innerHTML = renderTileSVG(this.board[r][c]);
+          this.bindTileEvents(tile, r, c);
+          container.appendChild(tile);
+        }
+      }
+    },
+
+    bindTileEvents(tile, r, c) {
+      let sx = 0, sy = 0;
+      tile.addEventListener('pointerdown', (e) => {
+        if (this.busy) return;
+        sx = e.clientX;
+        sy = e.clientY;
+        this.clearHints();
+      });
+      tile.addEventListener('pointerup', (e) => {
+        if (this.busy) return;
+        const dx = e.clientX - sx;
+        const dy = e.clientY - sy;
+        if (Math.hypot(dx, dy) > 22) {
+          // 滑動交換
+          let tr = r, tc = c;
+          if (Math.abs(dx) > Math.abs(dy)) tc += dx > 0 ? 1 : -1;
+          else tr += dy > 0 ? 1 : -1;
+          if (tr >= 0 && tr < this.size && tc >= 0 && tc < this.size) {
+            this.selected = null;
+            this.trySwap(r, c, tr, tc);
+          }
+        } else {
+          this.handleClick(r, c);
+        }
+      });
+    },
+
+    handleClick(r, c) {
+      if (this.busy) return;
+      if (!this.selected) {
+        this.selected = { r, c };
+        Sound.tone(540, 0.06, 'sine', 0.08);
+        this.renderBoard();
+        return;
+      }
+      if (this.selected.r === r && this.selected.c === c) {
+        this.selected = null;
+        this.renderBoard();
+        return;
+      }
+      const isAdj = Math.abs(this.selected.r - r) + Math.abs(this.selected.c - c) === 1;
+      if (isAdj) {
+        const from = this.selected;
+        this.selected = null;
+        this.trySwap(from.r, from.c, r, c);
+      } else {
+        this.selected = { r, c };
+        Sound.tone(540, 0.06, 'sine', 0.08);
+        this.renderBoard();
+      }
+    },
+
+    trySwap(r1, c1, r2, c2) {
+      this.busy = true;
+      this.clearHints();
+      const tmp = this.board[r1][c1];
+      this.board[r1][c1] = this.board[r2][c2];
+      this.board[r2][c2] = tmp;
+
+      const matches = this.findMatches();
+      if (matches.length === 0) {
+        // 溫柔彈回，零懲罰！
+        this.board[r2][c2] = this.board[r1][c1];
+        this.board[r1][c1] = tmp;
+        Sound.boing();
+        this.renderBoard();
+        const t1 = document.querySelector(`.mg-tile[data-r="${r1}"][data-c="${c1}"]`);
+        const t2 = document.querySelector(`.mg-tile[data-r="${r2}"][data-c="${c2}"]`);
+        if (t1) t1.classList.add('shake');
+        if (t2) t2.classList.add('shake');
+        setTimeout(() => {
+          this.busy = false;
+          this.scheduleHint();
+        }, 320);
+        return;
+      }
+
+      this.renderBoard();
+      this.resolveMatches(matches, 1);
+    },
+
+    findMatches() {
+      const matched = new Set();
+      // 橫向
+      for (let r = 0; r < this.size; r++) {
+        for (let c = 0; c < this.size - 2; c++) {
+          const v = this.board[r][c];
+          if (v === this.board[r][c + 1] && v === this.board[r][c + 2]) {
+            matched.add(`${r},${c}`);
+            matched.add(`${r},${c + 1}`);
+            matched.add(`${r},${c + 2}`);
+          }
+        }
+      }
+      // 縱向
+      for (let c = 0; c < this.size; c++) {
+        for (let r = 0; r < this.size - 2; r++) {
+          const v = this.board[r][c];
+          if (v === this.board[r + 1][c] && v === this.board[r + 2][c]) {
+            matched.add(`${r},${c}`);
+            matched.add(`${r + 1},${c}`);
+            matched.add(`${r + 2},${c}`);
+          }
+        }
+      }
+      return Array.from(matched).map(s => {
+        const [r, c] = s.split(',').map(Number);
+        return { r, c };
+      });
+    },
+
+    resolveMatches(matches, combo) {
+      Sound.match(combo);
+      matches.forEach(({ r, c }) => {
+        const el = document.querySelector(`.mg-tile[data-r="${r}"][data-c="${c}"]`);
+        if (el) el.classList.add('matched');
+      });
+
+      this.matchesDone = Math.min(this.goalMatches, this.matchesDone + 1);
+      this.renderPips();
+
+      setTimeout(() => {
+        // 清空並下落補齊
+        matches.forEach(({ r, c }) => { this.board[r][c] = -1; });
+        for (let c = 0; c < this.size; c++) {
+          let writeRow = this.size - 1;
+          for (let r = this.size - 1; r >= 0; r--) {
+            if (this.board[r][c] !== -1) {
+              this.board[writeRow][c] = this.board[r][c];
+              writeRow--;
+            }
+          }
+          while (writeRow >= 0) {
+            this.board[writeRow][c] = Math.floor(Math.random() * this.types);
+            writeRow--;
+          }
+        }
+        this.renderBoard();
+
+        if (this.matchesDone >= this.goalMatches) {
+          this.onWin();
+          return;
+        }
+
+        const nextMatches = this.findMatches();
+        if (nextMatches.length > 0) {
+          setTimeout(() => this.resolveMatches(nextMatches, combo + 1), 240);
+        } else {
+          if (!this.findValidMove()) {
+            this.generateBoard();
+            this.renderBoard();
+            showToast('✨ 自動幫你重新排好囉！');
+          }
+          this.busy = false;
+          this.scheduleHint();
+        }
+      }, 260);
+    },
+
+    findValidMove() {
+      const tryDir = (r1, c1, r2, c2) => {
+        const t = this.board[r1][c1];
+        this.board[r1][c1] = this.board[r2][c2];
+        this.board[r2][c2] = t;
+        const ok = this.findMatches().length > 0;
+        this.board[r2][c2] = this.board[r1][c1];
+        this.board[r1][c1] = t;
+        return ok;
+      };
+      for (let r = 0; r < this.size; r++) {
+        for (let c = 0; c < this.size; c++) {
+          if (c + 1 < this.size && tryDir(r, c, r, c + 1)) return [{ r, c }, { r, c: c + 1 }];
+          if (r + 1 < this.size && tryDir(r, c, r + 1, c)) return [{ r, c }, { r: r + 1, c }];
+        }
+      }
+      return null;
+    },
+
+    clearHints() {
+      clearTimeout(this.hintTimer);
+      document.querySelectorAll('.mg-tile.hint').forEach(el => el.classList.remove('hint'));
+    },
+
+    scheduleHint() {
+      this.clearHints();
+      this.hintTimer = setTimeout(() => {
+        if (this.busy) return;
+        const move = this.findValidMove();
+        if (!move) return;
+        move.forEach(({ r, c }) => {
+          const el = document.querySelector(`.mg-tile[data-r="${r}"][data-c="${c}"]`);
+          if (el) el.classList.add('hint');
+        });
+      }, 4000);
+    },
+
+    onWin() {
+      this.clearHints();
+      this.busy = true;
+      state.coins += 35;
+      state.hearts += 15;
+      updateHUD('coin');
+      updateHUD('heart');
+      saveState(true);
+      Sound.fanfare();
+      launchFireworks(55);
+      document.getElementById('mg-win-banner').classList.add('show');
+    }
+  };
+
+  /* =========================================================================
+     10. Canvas 彩色煙火系統
+     ========================================================================= */
+  const fwCanvas = document.getElementById('fireworks-canvas');
+  const fwCtx = fwCanvas.getContext('2d');
+  let particles = [];
+  let fwRunning = false;
+
+  function resizeFireworks() {
+    const shell = document.getElementById('game-shell');
+    fwCanvas.width = shell.clientWidth;
+    fwCanvas.height = shell.clientHeight;
+  }
+
+  function launchFireworks(count = 40) {
+    resizeFireworks();
+    const colors = ['#FF8FA3', '#FFD166', '#8CE0C0', '#9AD5FF', '#CDB4DB', '#FFAB76'];
+    const bursts = count > 35 ? 3 : 2;
+    for (let b = 0; b < bursts; b++) {
+      setTimeout(() => {
+        const cx = fwCanvas.width * (0.25 + Math.random() * 0.5);
+        const cy = fwCanvas.height * (0.22 + Math.random() * 0.32);
+        const perBurst = Math.round(count / bursts);
+        for (let i = 0; i < perBurst; i++) {
+          const angle = (Math.PI * 2 * i) / perBurst + Math.random() * 0.2;
+          const speed = 2.2 + Math.random() * 4.5;
+          particles.push({
+            x: cx, y: cy,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 1,
+            size: 4 + Math.random() * 4,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            alpha: 1,
+            decay: 0.015 + Math.random() * 0.012
+          });
+        }
+        if (!fwRunning) {
+          fwRunning = true;
+          requestAnimationFrame(tickFireworks);
+        }
+      }, b * 240);
+    }
+  }
+
+  function tickFireworks() {
+    fwCtx.clearRect(0, 0, fwCanvas.width, fwCanvas.height);
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.08;
+      p.alpha -= p.decay;
+      if (p.alpha <= 0) {
+        particles.splice(i, 1);
+        continue;
+      }
+      fwCtx.save();
+      fwCtx.globalAlpha = p.alpha;
+      fwCtx.fillStyle = p.color;
+      fwCtx.beginPath();
+      fwCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      fwCtx.fill();
+      fwCtx.restore();
+    }
+    if (particles.length > 0) {
+      requestAnimationFrame(tickFireworks);
+    } else {
+      fwRunning = false;
+    }
+  }
+
+  /* =========================================================================
+     11. 彈窗與按鈕事件綁定
+     ========================================================================= */
+  function openModal(id) {
+    document.getElementById(id).classList.add('open');
+  }
+  function closeModal(id) {
+    document.getElementById(id).classList.remove('open');
+    if (id === 'modal-game') MiniGame.clearHints();
+  }
+
+  document.querySelectorAll('[data-close]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      Sound.tone(420, 0.07, 'sine', 0.08);
+      closeModal(btn.dataset.close);
+    });
+  });
+
+  document.querySelectorAll('.modal-overlay').forEach(overlay => {
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) closeModal(overlay.id);
+    });
+  });
+
+  document.getElementById('door-bell-btn').addEventListener('click', openRescueModal);
+  document.getElementById('btn-open-rescue').addEventListener('click', openRescueModal);
+
+  document.getElementById('btn-open-shop').addEventListener('click', () => {
+    Sound.tone(600, 0.08, 'sine', 0.09);
+    renderShop();
+    openModal('modal-shop');
+  });
+
+  document.getElementById('btn-open-book').addEventListener('click', () => {
+    Sound.tone(640, 0.08, 'sine', 0.09);
+    renderBook();
+    openModal('modal-book');
+  });
+
+  document.getElementById('btn-open-game').addEventListener('click', () => {
+    Sound.tone(680, 0.08, 'sine', 0.09);
+    openModal('modal-game');
+    MiniGame.start();
+  });
+
+  document.getElementById('mg-play-again').addEventListener('click', () => {
+    Sound.tone(660, 0.08, 'sine', 0.09);
+    MiniGame.start();
+  });
+
+  document.getElementById('mg-back-home').addEventListener('click', () => {
+    Sound.tone(520, 0.08, 'sine', 0.09);
+    closeModal('modal-game');
+  });
+
+  document.getElementById('decorate-toggle').addEventListener('click', () => {
+    decorateMode = !decorateMode;
+    const btn = document.getElementById('decorate-toggle');
+    btn.classList.toggle('active', decorateMode);
+    document.getElementById('decorate-label').textContent = decorateMode ? '完成佈置' : '移動家具';
+    Sound.tone(decorateMode ? 700 : 520, 0.08, 'triangle', 0.09);
+    renderFurniture();
+    syncHomeCats();
+  });
+
+  document.getElementById('sound-btn').addEventListener('click', () => {
+    state.soundEnabled = !state.soundEnabled;
+    Sound.enabled = state.soundEnabled;
+    updateSoundIcon();
+    saveState(true);
+    if (state.soundEnabled) Sound.meow(1.1);
+    showToast(state.soundEnabled ? '🔊 音效已開啟' : '🔇 音效已靜音');
+  });
+
+  document.getElementById('reset-btn').addEventListener('click', () => {
+    if (confirm('要重新開始，清空目前的貓咪與家具存檔嗎？')) {
+      localStorage.removeItem(SAVE_KEY);
+      state = DEFAULT_STATE();
+      decorateMode = false;
+      document.getElementById('decorate-toggle').classList.remove('active');
+      document.getElementById('decorate-label').textContent = '移動家具';
+      updateHUD();
+      renderFurniture();
+      syncHomeCats();
+      showToast('✨ 已重新開始！');
+    }
+  });
+
+  window.addEventListener('resize', resizeFireworks);
+
+  /* =========================================================================
+     12. 啟動初始化
+     ========================================================================= */
+  resizeFireworks();
+  updateHUD();
+  renderFurniture();
+  syncHomeCats();
+  requestAnimationFrame(homeLoop);
+})();
+</script>
+</body>
+</html>

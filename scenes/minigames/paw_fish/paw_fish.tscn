@@ -1,0 +1,103 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scenes/minigames/paw_fish/paw_fish.gd" id="1_paw"]
+
+[node name="PawFishGame" type="Node2D"]
+script = ExtResource("1_paw")
+
+[node name="UI" type="CanvasLayer" parent="."]
+
+[node name="TopBar" type="PanelContainer" parent="UI"]
+offset_left = 20.0
+offset_top = 18.0
+offset_right = 700.0
+offset_bottom = 132.0
+
+[node name="Margin" type="MarginContainer" parent="UI/TopBar"]
+layout_mode = 2
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 12
+
+[node name="VBox" type="VBoxContainer" parent="UI/TopBar/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="HBox" type="HBoxContainer" parent="UI/TopBar/Margin/VBox"]
+layout_mode = 2
+
+[node name="ProgressLabel" type="Label" parent="UI/TopBar/Margin/VBox/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 26
+text = "拍魚進度：0 / 10"
+
+[node name="FishLabel" type="Label" parent="UI/TopBar/Margin/VBox/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 26
+text = "已獲魚乾：0"
+horizontal_alignment = 2
+
+[node name="ProgressBar" type="ProgressBar" parent="UI/TopBar/Margin/VBox"]
+custom_minimum_size = Vector2(0, 24)
+layout_mode = 2
+max_value = 10.0
+show_percentage = false
+
+[node name="BackSmallButton" type="Button" parent="UI"]
+offset_left = 24.0
+offset_top = 148.0
+offset_right = 196.0
+offset_bottom = 208.0
+theme_override_font_sizes/font_size = 22
+text = "← 回家園"
+
+[node name="WinPanel" type="PanelContainer" parent="UI"]
+visible = false
+offset_left = 56.0
+offset_top = 340.0
+offset_right = 664.0
+offset_bottom = 960.0
+
+[node name="Margin" type="MarginContainer" parent="UI/WinPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 32
+theme_override_constants/margin_top = 32
+theme_override_constants/margin_right = 32
+theme_override_constants/margin_bottom = 32
+
+[node name="VBox" type="VBoxContainer" parent="UI/WinPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="TitleLabel" type="Label" parent="UI/WinPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 38
+text = "★ 過關慶祝！ ★"
+horizontal_alignment = 1
+
+[node name="DetailLabel" type="Label" parent="UI/WinPanel/Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_font_sizes/font_size = 26
+text = "太棒了！集滿 10 條魚囉！"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="HomeBigButton" type="Button" parent="UI/WinPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 88)
+layout_mode = 2
+theme_override_font_sizes/font_size = 34
+text = "返回家園"
+
+[node name="RetryButton" type="Button" parent="UI/WinPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 68)
+layout_mode = 2
+theme_override_font_sizes/font_size = 26
+text = "再玩一次"
+
+[connection signal="pressed" from="UI/BackSmallButton" to="." method="_on_home_button_pressed"]
+[connection signal="pressed" from="UI/WinPanel/Margin/VBox/HomeBigButton" to="." method="_on_home_button_pressed"]
+[connection signal="pressed" from="UI/WinPanel/Margin/VBox/RetryButton" to="." method="_on_retry_button_pressed"]

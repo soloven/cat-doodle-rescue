@@ -1,0 +1,177 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scenes/home/home_scene.gd" id="1_home"]
+[ext_resource type="Script" path="res://scenes/home/purr_audio.gd" id="2_purr"]
+
+[node name="HomeScene" type="Node2D"]
+script = ExtResource("1_home")
+
+[node name="PurrAudio" type="AudioStreamPlayer" parent="."]
+script = ExtResource("2_purr")
+
+[node name="UI" type="CanvasLayer" parent="."]
+
+[node name="TopBar" type="PanelContainer" parent="UI"]
+offset_left = 20.0
+offset_top = 20.0
+offset_right = 700.0
+offset_bottom = 104.0
+
+[node name="Margin" type="MarginContainer" parent="UI/TopBar"]
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 10
+
+[node name="HBox" type="HBoxContainer" parent="UI/TopBar/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="FishLabel" type="Label" parent="UI/TopBar/Margin/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 26
+text = "小魚乾：30"
+
+[node name="DexCountLabel" type="Label" parent="UI/TopBar/Margin/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 24
+text = "圖鑑：0 / 3"
+horizontal_alignment = 1
+
+[node name="MuteButton" type="Button" parent="UI/TopBar/Margin/HBox"]
+custom_minimum_size = Vector2(126, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "音效：開"
+
+[node name="ToastPanel" type="PanelContainer" parent="UI"]
+visible = false
+offset_left = 28.0
+offset_top = 118.0
+offset_right = 692.0
+offset_bottom = 188.0
+
+[node name="Margin" type="MarginContainer" parent="UI/ToastPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 10
+
+[node name="ToastLabel" type="Label" parent="UI/ToastPanel/Margin"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 21
+text = "提示訊息"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="BottomBar" type="HBoxContainer" parent="UI"]
+offset_left = 20.0
+offset_top = 1142.0
+offset_right = 700.0
+offset_bottom = 1246.0
+theme_override_constants/separation = 14
+
+[node name="ShopButton" type="Button" parent="UI/BottomBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 25
+text = "家具商店"
+
+[node name="DexButton" type="Button" parent="UI/BottomBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 25
+text = "貓咪圖鑑"
+
+[node name="PlayButton" type="Button" parent="UI/BottomBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 25
+text = "貓掌拍飛魚"
+
+[node name="ShopPanel" type="PanelContainer" parent="UI"]
+visible = false
+offset_left = 36.0
+offset_top = 170.0
+offset_right = 684.0
+offset_bottom = 1080.0
+
+[node name="Margin" type="MarginContainer" parent="UI/ShopPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 24
+
+[node name="VBox" type="VBoxContainer" parent="UI/ShopPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="TitleLabel" type="Label" parent="UI/ShopPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 32
+text = "家具商店"
+horizontal_alignment = 1
+
+[node name="Scroll" type="ScrollContainer" parent="UI/ShopPanel/Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="ItemList" type="VBoxContainer" parent="UI/ShopPanel/Margin/VBox/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 16
+
+[node name="CloseButton" type="Button" parent="UI/ShopPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 26
+text = "關閉"
+
+[node name="DexPanel" type="PanelContainer" parent="UI"]
+visible = false
+offset_left = 36.0
+offset_top = 170.0
+offset_right = 684.0
+offset_bottom = 1080.0
+
+[node name="Margin" type="MarginContainer" parent="UI/DexPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 24
+
+[node name="VBox" type="VBoxContainer" parent="UI/DexPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="TitleLabel" type="Label" parent="UI/DexPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 32
+text = "貓咪圖鑑"
+horizontal_alignment = 1
+
+[node name="Scroll" type="ScrollContainer" parent="UI/DexPanel/Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="CatList" type="VBoxContainer" parent="UI/DexPanel/Margin/VBox/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 14
+
+[node name="CloseButton" type="Button" parent="UI/DexPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 26
+text = "關閉"
+
+[connection signal="pressed" from="UI/TopBar/Margin/HBox/MuteButton" to="." method="_on_mute_button_pressed"]
+[connection signal="pressed" from="UI/BottomBar/ShopButton" to="." method="_on_shop_button_pressed"]
+[connection signal="pressed" from="UI/BottomBar/DexButton" to="." method="_on_dex_button_pressed"]
+[connection signal="pressed" from="UI/BottomBar/PlayButton" to="." method="_on_play_button_pressed"]
+[connection signal="pressed" from="UI/ShopPanel/Margin/VBox/CloseButton" to="." method="_on_shop_close_pressed"]
+[connection signal="pressed" from="UI/DexPanel/Margin/VBox/CloseButton" to="." method="_on_dex_close_pressed"]
