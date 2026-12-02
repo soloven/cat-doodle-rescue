@@ -957,14 +957,22 @@
     position: relative;
     flex: 1;
     width: 100%;
+    min-height: 320px;
     overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
   }
 
-  #stack-canvas {
+  #stack-canvas,
+  #catch-canvas,
+  #bath-canvas,
+  .stack-canvas-wrap > canvas {
     width: 100%;
     height: 100%;
     display: block;
     touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
     cursor: pointer;
   }
 
@@ -3044,22 +3052,38 @@
       return null;
     }
 
+    function isEntryDrawable(entry) {
+      if (!entry || entry.status !== 'ready' || !entry.source || entry.cellW <= 0 || entry.cellH <= 0) {
+        return false;
+      }
+      const src = entry.source;
+      if (typeof HTMLImageElement !== 'undefined' && src instanceof HTMLImageElement) {
+        return !!(src.complete && src.naturalWidth > 0 && src.naturalHeight > 0);
+      }
+      return !!(src.width > 0 && src.height > 0);
+    }
+
     function drawFrame(ctx, catId, frameIndex, dx, dy, dw, dh) {
       const entry = get(catId);
-      if (!entry) return false;
+      if (!isEntryDrawable(entry)) return false;
       const idx = Math.max(0, Math.min(SPRITE_COLS * SPRITE_ROWS - 1, frameIndex | 0));
       const col = idx % SPRITE_COLS;
       const row = (idx - col) / SPRITE_COLS;
       ctx.save();
-      if (entry.useMultiply) ctx.globalCompositeOperation = 'multiply';
-      ctx.imageSmoothingEnabled = true;
-      ctx.drawImage(
-        entry.source,
-        col * entry.cellW, row * entry.cellH, entry.cellW, entry.cellH,
-        dx, dy, dw, dh
-      );
-      ctx.restore();
-      return true;
+      try {
+        if (entry.useMultiply) ctx.globalCompositeOperation = 'multiply';
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(
+          entry.source,
+          col * entry.cellW, row * entry.cellH, entry.cellW, entry.cellH,
+          dx, dy, dw, dh
+        );
+        return true;
+      } catch {
+        return false;
+      } finally {
+        ctx.restore();
+      }
     }
 
     // 擬真貓科步態繪製：上半身保持平穩流暢，前腿與後腿以四拍／奔騰相位獨立前後擺動＋抬掌（接縫處完全無縫不撕裂）
@@ -3190,7 +3214,7 @@
       return wrap;
     }
 
-    return { get, drawFrame, drawLocomotionFrame, createPortraitElement };
+    return { get, isEntryDrawable, drawFrame, drawLocomotionFrame, createPortraitElement };
   })();
 
   /* =========================================================
@@ -3217,6 +3241,8 @@
   }
 
   function switchScreen(name) {
+    if (name !== 'catch' && typeof stopCatchMiniGame === 'function') stopCatchMiniGame();
+    if (name !== 'bath' && typeof stopBathMiniGame === 'function') stopBathMiniGame();
     Object.values(screens).forEach(s => s.classList.remove('active'));
     screens[name].classList.add('active');
     currentScreen = name;
@@ -4036,6 +4062,8 @@
   const catchCanvas = document.getElementById('catch-canvas');
   const cctx = catchCanvas.getContext('2d');
   let catchW = 360, catchH = 560, catchDpr = 1;
+  let catchRafId = null;
+  let catchLastTs = 0;
   const CATCH_GOAL = 10;
 
   const catchGame = {
@@ -4058,15 +4086,19 @@
     catPattern: 'white',
   };
 
-  // 共用小遊戲 Canvas 響應式邏輯座標設定（徹底解決 iPad / 高 DPR / 寬螢幕錯位與裁切）
+  // 共用小遊戲 Canvas 響應式邏輯座標設定（徹底防呆：若容器寬高 < 10 則強制套用保底尺寸，絕不出現 0×0 白屏）
   function resizeMiniGameCanvas(canvas, ctx) {
+    const fallbackW = Math.max(320, window.innerWidth || 360);
+    const fallbackH = Math.max(360, (window.innerHeight || 640) - 180);
     let rect = canvas.getBoundingClientRect();
-    if (rect.width < 10 || rect.height < 10) {
-      rect = canvas.parentElement ? canvas.parentElement.getBoundingClientRect() : { width: 360, height: 520 };
+    if ((!rect || rect.width < 10 || rect.height < 10) && canvas.parentElement) {
+      rect = canvas.parentElement.getBoundingClientRect();
     }
+    const rawW = (rect && rect.width >= 10) ? rect.width : fallbackW;
+    const rawH = (rect && rect.height >= 10) ? rect.height : fallbackH;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const viewW = Math.max(240, rect.width);
-    const viewH = Math.max(260, rect.height);
+    const viewW = Math.max(240, Math.round(rawW));
+    const viewH = Math.max(320, Math.round(rawH));
     const targetPxW = Math.round(viewW * dpr);
     const targetPxH = Math.round(viewH * dpr);
     if (canvas.width !== targetPxW || canvas.height !== targetPxH) {
@@ -4080,13 +4112,14 @@
 
   function getCatchCatMetrics() {
     const spriteEntry = CatSpriteManager.get(catchGame.catId);
-    const catW = Math.round(clamp(Math.min(catchW, catchH) * 0.24, 72, 108));
-    const catH = spriteEntry ? (catW * (spriteEntry.cellH / spriteEntry.cellW)) : (catW * 0.85);
+    const hasSprite = CatSpriteManager.isEntryDrawable(spriteEntry);
+    const catW = Math.round(clamp(Math.min(catchW, catchH) * 0.24, 76, 112));
+    const catH = hasSprite ? (catW * (spriteEntry.cellH / spriteEntry.cellW)) : (catW * 0.88);
     const halfW = catW * 0.5;
-    // 貓咪中心固定在 viewH - catH * 0.6（且底部至少保留 24px 安全邊距），平板與手機絕不裁切消失
-    const catBottomY = Math.min(catchH - 24, catchH - catH * 0.1);
-    const catCenterY = Math.min(catchH - catH * 0.6, catBottomY - catH * 0.5);
-    return { catW, catH, halfW, catBottomY: catCenterY + catH * 0.5, catCenterY };
+    // 貓咪中心固定在底部中央 (viewW / 2, viewH - 70)，並保留安全邊距不裁切
+    const catCenterY = clamp(catchH - 70, catH * 0.5 + 24, catchH - catH * 0.5 - 16);
+    const catBottomY = catCenterY + catH * 0.5;
+    return { catW, catH, halfW, catBottomY, catCenterY };
   }
 
   function resizeCatchCanvas() {
@@ -4097,6 +4130,39 @@
     const { halfW } = getCatchCatMetrics();
     catchGame.catX = clamp(catchGame.catX, halfW, catchW - halfW);
     catchGame.targetX = clamp(catchGame.targetX, halfW, catchW - halfW);
+  }
+
+  function stopCatchMiniGame() {
+    catchGame.active = false;
+    catchGame.dragging = false;
+    if (catchRafId !== null) {
+      cancelAnimationFrame(catchRafId);
+      catchRafId = null;
+    }
+  }
+
+  function startCatchLoop() {
+    if (catchRafId !== null) {
+      cancelAnimationFrame(catchRafId);
+      catchRafId = null;
+    }
+    catchLastTs = performance.now();
+    const tick = (ts) => {
+      if (!catchGame.active || currentScreen !== 'catch') {
+        catchRafId = null;
+        return;
+      }
+      const dt = Math.min(0.05, Math.max(0.001, (ts - catchLastTs) / 1000));
+      catchLastTs = ts;
+      updateCatchGame(dt);
+      if (catchGame.active && currentScreen === 'catch') {
+        drawCatchGame();
+        catchRafId = requestAnimationFrame(tick);
+      } else {
+        catchRafId = null;
+      }
+    };
+    catchRafId = requestAnimationFrame(tick);
   }
 
   // 共用完整手繪備用貓咪繪製（尚未放入 PNG 精靈表時，確保五官、耳朵、尾巴完整顯示）
@@ -4153,6 +4219,7 @@
   }
 
   function initCatchGame() {
+    stopCatchMiniGame();
     resizeCatchCanvas();
     const target = activeRescueTarget ? activeRescueTarget.cat : getNextRescueCat().cat;
     catchGame.active = true;
@@ -4175,6 +4242,9 @@
     document.getElementById('catch-hint').style.display = 'block';
     document.getElementById('catch-count-text').textContent = `0 / ${CATCH_GOAL}`;
     document.getElementById('catch-bar-fill').style.width = '0%';
+    // 立刻繪製第一幀並啟動專屬 requestAnimationFrame 迴圈
+    drawCatchGame();
+    startCatchLoop();
   }
 
   function updateCatchGame(dt) {
@@ -4194,13 +4264,14 @@
     if (!catchGame.won) {
       catchGame.spawnTimer -= dt;
       if (catchGame.spawnTimer <= 0) {
-        catchGame.spawnTimer = 0.95 + Math.random() * 0.55;
+        // 每 0.8 ~ 1.2 秒隨機掉落手繪小魚乾與毛線球
+        catchGame.spawnTimer = 0.8 + Math.random() * 0.4;
         const r = Math.random();
-        const kind = r < 0.52 ? 'fish' : (r < 0.84 ? 'yarn' : 'drop');
+        const kind = r < 0.56 ? 'fish' : (r < 0.88 ? 'yarn' : 'drop');
         catchGame.items.push({
-          x: 36 + Math.random() * (catchW - 72),
+          x: 36 + Math.random() * Math.max(40, catchW - 72),
           y: -26,
-          vy: 105 + Math.random() * 48,
+          vy: 110 + Math.random() * 48,
           kind,
           rot: (Math.random() - 0.5) * 0.6,
         });
@@ -4271,20 +4342,26 @@
     if (catchGame.won) {
       catchGame.winTimer += dt;
       if (catchGame.winTimer >= 1.2) {
-        catchGame.active = false;
+        stopCatchMiniGame();
         triggerRescueWinCutscene();
       }
     }
   }
 
   function drawCatchGame() {
-    // 每幀確保與邏輯顯示尺寸 (viewW, viewH) 同步並使用 setTransform 防高 DPR 錯位
+    // 確保與邏輯顯示尺寸 (viewW, viewH) 同步並使用 setTransform 防高 DPR 錯位
     resizeCatchCanvas();
-    cctx.clearRect(0, 0, catchW, catchH);
+    // 先填滿柔和米白底色，確保畫面絕不透明或空白
+    cctx.fillStyle = '#FAF7F1';
+    cctx.fillRect(0, 0, catchW, catchH);
+
+    // 淡柔暖陽點綴與微雲朵
+    cctx.fillStyle = 'rgba(255, 238, 194, 0.45)';
+    cctx.beginPath(); cctx.arc(catchW * 0.16, 56, 46, 0, Math.PI * 2); cctx.fill();
 
     const { catW, catH, catBottomY } = getCatchCatMetrics();
-    // 底部柔軟草地線緊貼貓咪腳底，保留至少 24px 底部安全邊距
-    const groundY = Math.min(catchH - 22, catBottomY - 2);
+    // 底部柔軟草地線緊貼貓咪腳底
+    const groundY = Math.min(catchH - 18, catBottomY - 4);
     cctx.fillStyle = '#E8EFE5';
     cctx.fillRect(0, groundY, catchW, catchH - groundY);
     cctx.strokeStyle = '#2E2E2E';
@@ -4315,7 +4392,7 @@
       cctx.restore();
     }
 
-    // 底部接魚小貓（完整落在 viewH 可見範圍內，直接套用精靈表散步／奔跑動作幀）
+    // 底部接魚小貓（精靈表有效時畫動作幀；未載入或失敗時立刻退回手繪向量小貓，絕不報錯中斷）
     const shakeX = catchGame.shakeTimer > 0 ? Math.sin(catchGame.animTime * 48) * 5 : 0;
     cctx.save();
     cctx.translate(catchGame.catX + shakeX, catBottomY);
@@ -4323,13 +4400,12 @@
     cctx.beginPath(); cctx.ellipse(0, 0, catW * 0.30, 8, 0, 0, Math.PI * 2); cctx.fill();
 
     const spriteEntry = CatSpriteManager.get(catchGame.catId);
-    if (spriteEntry) {
-      cctx.scale(catchGame.facing < 0 ? -1 : 1, 1);
-      const frame = catchGame.won ? 11 : (catchGame.moving ? (Math.floor(catchGame.animTime / 0.16) % 2 === 0 ? 1 : 2) : 0);
+    const frame = catchGame.won ? 11 : (catchGame.moving ? (Math.floor(catchGame.animTime / 0.16) % 2 === 0 ? 1 : 2) : 0);
+    cctx.scale(catchGame.facing < 0 ? -1 : 1, 1);
+    const drewSprite = CatSpriteManager.isEntryDrawable(spriteEntry) &&
       CatSpriteManager.drawFrame(cctx, catchGame.catId, frame, -catW * 0.5, -catH + 6, catW, catH);
-    } else {
-      cctx.scale(catchGame.facing < 0 ? -1 : 1, 1);
-      drawFallbackCatCanvas(cctx, catchGame.catPattern, catW / 62, catchGame.animTime, catchGame.won);
+    if (!drewSprite) {
+      drawFallbackCatCanvas(cctx, catchGame.catPattern, catW / 54, catchGame.animTime, catchGame.won);
     }
     cctx.restore();
 
@@ -4347,18 +4423,20 @@
   }
 
   catchCanvas.addEventListener('pointerdown', (e) => {
-    catchCanvas.setPointerCapture(e.pointerId);
+    try { catchCanvas.setPointerCapture(e.pointerId); } catch {}
     catchGame.dragging = true;
     document.getElementById('catch-hint').style.display = 'none';
     const rect = catchCanvas.getBoundingClientRect();
+    const scaleX = rect.width > 0 ? (catchW / rect.width) : 1;
     const { halfW } = getCatchCatMetrics();
-    catchGame.targetX = clamp(e.clientX - rect.left, halfW, catchW - halfW);
+    catchGame.targetX = clamp((e.clientX - rect.left) * scaleX, halfW, catchW - halfW);
   });
   catchCanvas.addEventListener('pointermove', (e) => {
     if (!catchGame.dragging) return;
     const rect = catchCanvas.getBoundingClientRect();
+    const scaleX = rect.width > 0 ? (catchW / rect.width) : 1;
     const { halfW } = getCatchCatMetrics();
-    catchGame.targetX = clamp(e.clientX - rect.left, halfW, catchW - halfW);
+    catchGame.targetX = clamp((e.clientX - rect.left) * scaleX, halfW, catchW - halfW);
   });
   catchCanvas.addEventListener('pointerup', () => { catchGame.dragging = false; });
   catchCanvas.addEventListener('pointercancel', () => { catchGame.dragging = false; });
@@ -4367,6 +4445,8 @@
   const bathCanvas = document.getElementById('bath-canvas');
   const bctx = bathCanvas.getContext('2d');
   let bathW = 360, bathH = 560, bathDpr = 1;
+  let bathRafId = null;
+  let bathLastTs = 0;
 
   const bathGame = {
     active: false,
@@ -4376,7 +4456,7 @@
     scrubbing: false,
     lastX: 0,
     lastY: 0,
-    mudSpots: [],   // { ox, oy, r, clean: 0..1 }
+    mudSpots: [],   // { rx, ry, rr, clean: 0..1 }
     bubbles: [],    // { x, y, vx, vy, r, color, life, maxLife }
     stars: [],
     catId: 'british_shorthair',
@@ -4386,11 +4466,12 @@
   function getBathLayout() {
     const cx = bathW * 0.5;
     const cy = bathH * 0.5;
-    // 依短邊的 45% 動態決定貓咪顯示大小，確保平板與手機都精準置中不裁切
-    const catSize = Math.round(clamp(Math.min(bathW, bathH) * 0.45, 128, 220));
+    // 依短邊的 48% 動態決定大型可愛小貓顯示大小，確保平板與手機都精準置中不裁切
+    const catSize = Math.round(clamp(Math.min(bathW, bathH) * 0.48, 140, 236));
     const spriteEntry = CatSpriteManager.get(bathGame.catId);
-    const catH = spriteEntry ? (catSize * (spriteEntry.cellH / spriteEntry.cellW)) : (catSize * 0.85);
-    return { cx, cy, catSize, catH, spriteEntry };
+    const hasSprite = CatSpriteManager.isEntryDrawable(spriteEntry);
+    const catH = hasSprite ? (catSize * (spriteEntry.cellH / spriteEntry.cellW)) : (catSize * 0.88);
+    return { cx, cy, catSize, catH, spriteEntry, hasSprite };
   }
 
   function resizeBathCanvas() {
@@ -4400,7 +4481,41 @@
     bathDpr = res.dpr;
   }
 
+  function stopBathMiniGame() {
+    bathGame.active = false;
+    bathGame.scrubbing = false;
+    if (bathRafId !== null) {
+      cancelAnimationFrame(bathRafId);
+      bathRafId = null;
+    }
+  }
+
+  function startBathLoop() {
+    if (bathRafId !== null) {
+      cancelAnimationFrame(bathRafId);
+      bathRafId = null;
+    }
+    bathLastTs = performance.now();
+    const tick = (ts) => {
+      if (!bathGame.active || currentScreen !== 'bath') {
+        bathRafId = null;
+        return;
+      }
+      const dt = Math.min(0.05, Math.max(0.001, (ts - bathLastTs) / 1000));
+      bathLastTs = ts;
+      updateBathGame(dt);
+      if (bathGame.active && currentScreen === 'bath') {
+        drawBathGame();
+        bathRafId = requestAnimationFrame(tick);
+      } else {
+        bathRafId = null;
+      }
+    };
+    bathRafId = requestAnimationFrame(tick);
+  }
+
   function initBathGame() {
+    stopBathMiniGame();
     resizeBathCanvas();
     const target = activeRescueTarget ? activeRescueTarget.cat : getNextRescueCat().cat;
     bathGame.active = true;
@@ -4412,20 +4527,28 @@
     bathGame.stars = [];
     bathGame.catId = target.id;
     bathGame.catPattern = target.pattern;
-    // 泥巴點採「相對於畫布正中央 (viewW/2, viewH/2) 與 catSize」的比例偏移，全螢幕精準貼合貓身
+    // 13 個淺灰色小泥巴點，以正中央 (viewW/2, viewH/2) 與 catSize 比例偏移均勻分布於貓身
     bathGame.mudSpots = [
-      { rx: -0.19, ry: -0.15, rr: 0.090, clean: 0 },
-      { rx:  0.15, ry: -0.18, rr: 0.085, clean: 0 },
-      { rx: -0.02, ry: -0.05, rr: 0.100, clean: 0 },
-      { rx: -0.23, ry:  0.07, rr: 0.085, clean: 0 },
-      { rx:  0.20, ry:  0.05, rr: 0.090, clean: 0 },
-      { rx: -0.09, ry:  0.16, rr: 0.085, clean: 0 },
-      { rx:  0.10, ry:  0.17, rr: 0.080, clean: 0 },
-      { rx:  0.02, ry: -0.24, rr: 0.075, clean: 0 },
+      { rx: -0.21, ry: -0.18, rr: 0.082, clean: 0 },
+      { rx:  0.19, ry: -0.19, rr: 0.078, clean: 0 },
+      { rx:  0.00, ry: -0.25, rr: 0.074, clean: 0 },
+      { rx: -0.12, ry: -0.09, rr: 0.088, clean: 0 },
+      { rx:  0.11, ry: -0.08, rr: 0.085, clean: 0 },
+      { rx: -0.25, ry:  0.02, rr: 0.080, clean: 0 },
+      { rx:  0.00, ry:  0.01, rr: 0.095, clean: 0 },
+      { rx:  0.24, ry:  0.03, rr: 0.082, clean: 0 },
+      { rx: -0.17, ry:  0.13, rr: 0.084, clean: 0 },
+      { rx:  0.16, ry:  0.12, rr: 0.082, clean: 0 },
+      { rx: -0.04, ry:  0.19, rr: 0.080, clean: 0 },
+      { rx:  0.09, ry:  0.22, rr: 0.075, clean: 0 },
+      { rx: -0.20, ry:  0.22, rr: 0.072, clean: 0 },
     ];
     document.getElementById('bath-hint').style.display = 'block';
     document.getElementById('bath-count-text').textContent = '0%';
     document.getElementById('bath-bar-fill').style.width = '0%';
+    // 立刻繪製第一幀並啟動專屬 requestAnimationFrame 迴圈
+    drawBathGame();
+    startBathLoop();
   }
 
   function scrubBathAt(x, y, dist) {
@@ -4435,15 +4558,21 @@
     if (Math.hypot(x - cx, y - cy) > areaR) return;
 
     document.getElementById('bath-hint').style.display = 'none';
-    // 搓出白色／櫻花粉半透明手繪泡泡（座標與手指完全 1:1 精準重疊）
-    if (bathGame.bubbles.length < 48) {
+    // 搓出粉彩半透明手繪泡泡（白色／櫻花粉／淡粉藍／奶油黃，座標與手指 1:1 重疊）
+    if (bathGame.bubbles.length < 56) {
+      const pastelBubbles = [
+        'rgba(255,255,255,0.86)',
+        'rgba(249,229,234,0.88)',
+        'rgba(218,240,250,0.85)',
+        'rgba(253,242,208,0.84)',
+      ];
       bathGame.bubbles.push({
         x: x + (Math.random() - 0.5) * 18,
         y: y + (Math.random() - 0.5) * 18,
         vx: (Math.random() - 0.5) * 26,
         vy: -24 - Math.random() * 28,
         r: 7 + Math.random() * 11,
-        color: Math.random() < 0.55 ? 'rgba(255,255,255,0.82)' : 'rgba(249,229,234,0.85)',
+        color: pastelBubbles[Math.floor(Math.random() * pastelBubbles.length)],
         life: 0,
         maxLife: 0.9 + Math.random() * 0.6,
       });
@@ -4497,16 +4626,22 @@
     if (bathGame.won) {
       bathGame.winTimer += dt;
       if (bathGame.winTimer >= 1.35) {
-        bathGame.active = false;
+        stopBathMiniGame();
         triggerRescueWinCutscene();
       }
     }
   }
 
   function drawBathGame() {
-    // 每幀確保與邏輯顯示尺寸 (viewW, viewH) 同步並使用 setTransform 防高 DPR 錯位
+    // 確保與邏輯顯示尺寸 (viewW, viewH) 同步並使用 setTransform 防高 DPR 錯位
     resizeBathCanvas();
-    bctx.clearRect(0, 0, bathW, bathH);
+    // 先填滿柔和米白底色，確保畫面絕不透明或空白
+    bctx.fillStyle = '#FAF7F1';
+    bctx.fillRect(0, 0, bathW, bathH);
+
+    // 淡柔暖陽點綴
+    bctx.fillStyle = 'rgba(255, 238, 194, 0.42)';
+    bctx.beginPath(); bctx.arc(bathW * 0.14, 58, 48, 0, Math.PI * 2); bctx.fill();
 
     const { cx, cy, catSize, catH, spriteEntry } = getBathLayout();
     const tubY = cy + catH * 0.42;
@@ -4521,15 +4656,15 @@
     bctx.fillStyle = '#EAF4FA';
     bctx.beginPath(); bctx.ellipse(cx, tubY - 5, tubRx * 0.86, tubRy * 0.72, 0, 0, Math.PI * 2); bctx.fill(); bctx.stroke();
 
-    // 正中央小貓（強制以 (viewW / 2, viewH / 2) 為中心繪製，絕不跑偏！）
+    // 正中央小貓（精靈表有效時繪製精靈表；尚未載入或讀取失敗時立刻退回手繪向量小貓，絕不報錯白屏）
     bctx.save();
     bctx.translate(cx, cy + catH * 0.42);
     const pulse = bathGame.won ? (1 + Math.sin(bathGame.animTime * 10) * 0.04) : 1;
     bctx.scale(pulse, 2 - pulse);
-    if (spriteEntry) {
+    const drewSprite = CatSpriteManager.isEntryDrawable(spriteEntry) &&
       CatSpriteManager.drawFrame(bctx, bathGame.catId, bathGame.won ? 11 : 0, -catSize * 0.5, -catH + 8, catSize, catH);
-    } else {
-      drawFallbackCatCanvas(bctx, bathGame.catPattern, catSize / 66, bathGame.animTime, bathGame.won);
+    if (!drewSprite) {
+      drawFallbackCatCanvas(bctx, bathGame.catPattern, catSize / 56, bathGame.animTime, bathGame.won);
     }
     bctx.restore();
 
@@ -4567,19 +4702,23 @@
   }
 
   bathCanvas.addEventListener('pointerdown', (e) => {
-    bathCanvas.setPointerCapture(e.pointerId);
+    try { bathCanvas.setPointerCapture(e.pointerId); } catch {}
     bathGame.scrubbing = true;
     const rect = bathCanvas.getBoundingClientRect();
-    bathGame.lastX = e.clientX - rect.left;
-    bathGame.lastY = e.clientY - rect.top;
+    const scaleX = rect.width > 0 ? (bathW / rect.width) : 1;
+    const scaleY = rect.height > 0 ? (bathH / rect.height) : 1;
+    bathGame.lastX = (e.clientX - rect.left) * scaleX;
+    bathGame.lastY = (e.clientY - rect.top) * scaleY;
     scrubBathAt(bathGame.lastX, bathGame.lastY, 18);
     SFX.click();
   });
   bathCanvas.addEventListener('pointermove', (e) => {
     if (!bathGame.scrubbing) return;
     const rect = bathCanvas.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
+    const scaleX = rect.width > 0 ? (bathW / rect.width) : 1;
+    const scaleY = rect.height > 0 ? (bathH / rect.height) : 1;
+    const x = (e.clientX - rect.left) * scaleX;
+    const y = (e.clientY - rect.top) * scaleY;
     const dist = Math.hypot(x - bathGame.lastX, y - bathGame.lastY);
     if (dist > 4) {
       scrubBathAt(x, y, dist);
@@ -12051,12 +12190,12 @@
   });
   document.getElementById('btn-catch-home').addEventListener('click', () => {
     SFX.click();
-    catchGame.active = false;
+    stopCatchMiniGame();
     switchScreen('home');
   });
   document.getElementById('btn-bath-home').addEventListener('click', () => {
     SFX.click();
-    bathGame.active = false;
+    stopBathMiniGame();
     switchScreen('home');
   });
 
@@ -12078,12 +12217,6 @@
     if (currentScreen === 'stack') {
       updateStackGame(dt);
       drawStackGame();
-    } else if (currentScreen === 'catch') {
-      updateCatchGame(dt);
-      drawCatchGame();
-    } else if (currentScreen === 'bath') {
-      updateBathGame(dt);
-      drawBathGame();
     } else if (currentScreen === 'home') {
       updateHome(dt);
       drawHome();
