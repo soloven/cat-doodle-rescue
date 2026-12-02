@@ -1422,6 +1422,31 @@
     </div>
   </section>
 
+  <!-- ==================== 畫面 5B：蓋貓咪小屋（DIY 建築師 4 步驟） ==================== -->
+  <section id="screen-build-house" class="screen">
+    <header class="stack-top-bar">
+      <button class="doodle-btn small" id="btn-buildhouse-home">
+        <span>🏠</span>
+        <span>回家</span>
+      </button>
+      <div class="progress-wrap">
+        <div class="progress-label">
+          <span id="bh-step-label">第 1 步：選牆壁底座</span>
+          <span id="bh-count-text">0 / 4</span>
+        </div>
+        <div class="bar-track"><div class="bar-fill" id="bh-bar-fill"></div></div>
+      </div>
+    </header>
+    <div class="stack-canvas-wrap iso-bg" style="display:flex; flex-direction:column;">
+      <canvas id="buildhouse-canvas" style="flex:1; width:100%; min-height:220px; display:block;"></canvas>
+      <div id="bh-parts-bar" style="padding:10px 10px max(12px, env(safe-area-inset-bottom)); background:var(--paper); border-top:2px solid var(--ink); display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; z-index:10;"></div>
+      <div id="bh-win-bar" style="display:none; padding:10px 12px max(14px, env(safe-area-inset-bottom)); background:#FDF8EE; border-top:2px solid var(--ink); flex-direction:column; gap:8px; z-index:10;">
+        <button class="doodle-btn pink big" id="btn-bh-apply-yard" style="width:100%;">✨ 換成這棟當院子主屋</button>
+        <button class="doodle-btn primary" id="btn-bh-finish" style="width:100%;">🎉 領取獎勵繼續遊玩</button>
+      </div>
+    </div>
+  </section>
+
   <!-- ==================== 彈窗：救援任務預告（4 選 1 無時限小遊戲） ==================== -->
   <div class="modal-backdrop" id="modal-rescue-intro">
     <div class="modal-card">
@@ -1455,6 +1480,11 @@
               <span class="mg-choice-ico">🫧</span>
               <span class="mg-choice-name">貓咪泡泡澡</span>
               <span class="mg-choice-sub">搓泡泡洗香香</span>
+            </button>
+            <button class="mg-choice-btn warm" id="btn-start-buildhouse" style="grid-column: span 2;">
+              <span class="mg-choice-ico">🏠</span>
+              <span class="mg-choice-name">蓋貓咪小屋（DIY 建築師）</span>
+              <span class="mg-choice-sub">4 步驟自由組裝專屬夢幻小屋，還能換成院子主屋！</span>
             </button>
           </div>
         </div>
@@ -2400,6 +2430,7 @@
       unlockedInsects: ['cabbage_butterfly'], // 已解鎖昆蟲（紋白蝶預設免費解鎖）
       releasedInsects: ['cabbage_butterfly'], // 目前放出在院子的昆蟲清單
       insectStats: {},                        // insectId -> 捕捉次數
+      customHouse: null,                      // DIY 自訂院子主屋 { wall, roof, door, deco }
       soundOn: true,
       bgmOn: true,
     };
@@ -2502,6 +2533,8 @@
           ? [...new Set(parsed.releasedInsects.filter(id => INSECT_CATALOG.some(x => x.id === id)))].slice(0, 10)
           : ['cabbage_butterfly'],
         insectStats: (parsed.insectStats && typeof parsed.insectStats === 'object') ? parsed.insectStats : {},
+        customHouse: (parsed.customHouse && typeof parsed.customHouse === 'object' && parsed.customHouse.wall && parsed.customHouse.roof)
+          ? parsed.customHouse : null,
       };
     } catch {
       return defaultState();
@@ -2615,6 +2648,11 @@
     chime() {
       playTone(880, 1046.5, 0.14, 'triangle', 0.09, 0);
       playTone(1318.5, 1324, 0.16, 'sine', 0.07, 0.06);
+    },
+    woodTap() {
+      playTone(340, 220, 0.06, 'triangle', 0.14, 0);
+      playTone(520, 680, 0.10, 'sine', 0.11, 0.055);
+      playTone(880, 920, 0.11, 'triangle', 0.08, 0.10);
     }
   };
 
@@ -3227,6 +3265,7 @@
     memory: document.getElementById('screen-memory'),
     catch: document.getElementById('screen-catch'),
     bath: document.getElementById('screen-bath'),
+    build_house: document.getElementById('screen-build-house'),
   };
 
   let currentScreen = 'cover';
@@ -3257,6 +3296,8 @@
       resizeCatchCanvas();
     } else if (name === 'bath') {
       resizeBathCanvas();
+    } else if (name === 'build_house') {
+      resizeBuildHouseCanvas();
     } else if (name === 'cover') {
       renderCover();
     }
@@ -3333,6 +3374,13 @@
     switchScreen('bath');
     requestAnimationFrame(() => {
       initBathGame();
+    });
+  }
+  function startBuildHouseMiniGame() {
+    document.getElementById('modal-rescue-intro').classList.remove('open');
+    switchScreen('build_house');
+    requestAnimationFrame(() => {
+      initBuildHouseGame();
     });
   }
 
@@ -4728,6 +4776,270 @@
   });
   bathCanvas.addEventListener('pointerup', () => { bathGame.scrubbing = false; });
   bathCanvas.addEventListener('pointercancel', () => { bathGame.scrubbing = false; });
+
+  // ---------- 小遊戲五：蓋貓咪小屋（DIY 建築師 4 步驟＋聯動院子主屋） ----------
+  const bhCanvas = document.getElementById('buildhouse-canvas');
+  const bhctx = bhCanvas.getContext('2d');
+  let bhW = 360, bhH = 440, bhDpr = 1;
+
+  const buildHouseGame = {
+    active: false,
+    stepIdx: 0,
+    won: false,
+    appliedToYard: false,
+    animTime: 0,
+    cfg: { wall: null, roof: null, door: null, deco: null },
+    bounce: { wall: 0, roof: 0, door: 0, deco: 0 },
+    flying: null, // { key, id, icon, startX, startY, endX, endY, t }
+    particles: [],
+    catId: 'british_shorthair',
+    catPattern: 'white',
+    catRunT: 0,
+  };
+
+  function resizeBuildHouseCanvas() {
+    const res = resizeMiniGameCanvas(bhCanvas, bhctx);
+    bhW = res.viewW;
+    bhH = res.viewH;
+    bhDpr = res.dpr;
+  }
+
+  function renderBuildHousePartsBar() {
+    const bar = document.getElementById('bh-parts-bar');
+    const winBar = document.getElementById('bh-win-bar');
+    const stepLbl = document.getElementById('bh-step-label');
+    const cntLbl = document.getElementById('bh-count-text');
+    const fillEl = document.getElementById('bh-bar-fill');
+    if (!bar) return;
+
+    const doneCount = [buildHouseGame.cfg.wall, buildHouseGame.cfg.roof, buildHouseGame.cfg.door, buildHouseGame.cfg.deco].filter(Boolean).length;
+    cntLbl.textContent = `${doneCount} / 4`;
+    fillEl.style.width = `${(doneCount / 4) * 100}%`;
+
+    if (buildHouseGame.won) {
+      stepLbl.textContent = '🎉 專屬貓咪小屋蓋好囉！';
+      bar.style.display = 'none';
+      winBar.style.display = 'flex';
+      const applyBtn = document.getElementById('btn-bh-apply-yard');
+      if (applyBtn) {
+        applyBtn.textContent = buildHouseGame.appliedToYard ? '✅ 已套用為院子主屋！' : '✨ 換成這棟當院子主屋';
+        applyBtn.disabled = buildHouseGame.appliedToYard;
+      }
+      return;
+    }
+
+    const step = DIY_HOUSE_STEPS[buildHouseGame.stepIdx];
+    stepLbl.textContent = step.title;
+    bar.style.display = 'grid';
+    winBar.style.display = 'none';
+    bar.innerHTML = '';
+
+    for (const opt of step.options) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'doodle-btn small';
+      btn.style.cssText = 'display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; padding:8px 4px; background:#FFFDF8;';
+      btn.innerHTML = `<span style="font-size:22px; line-height:1;">${opt.icon}</span><span style="font-size:11px; font-weight:900; line-height:1.15;">${opt.name}</span>`;
+      btn.addEventListener('click', () => {
+        if (buildHouseGame.flying || buildHouseGame.won) return;
+        const rect = btn.getBoundingClientRect();
+        const cRect = bhCanvas.getBoundingClientRect();
+        const startX = clamp(rect.left + rect.width * 0.5 - cRect.left, 24, bhW - 24);
+        const startY = bhH - 12;
+        const endX = bhW * 0.5;
+        const endY = bhH * 0.50;
+        SFX.click();
+        buildHouseGame.flying = {
+          key: step.key,
+          id: opt.id,
+          icon: opt.icon,
+          startX, startY, endX, endY,
+          t: 0,
+        };
+      });
+      bar.appendChild(btn);
+    }
+  }
+
+  function initBuildHouseGame() {
+    resizeBuildHouseCanvas();
+    const target = activeRescueTarget ? activeRescueTarget.cat : getNextRescueCat().cat;
+    buildHouseGame.active = true;
+    buildHouseGame.stepIdx = 0;
+    buildHouseGame.won = false;
+    buildHouseGame.appliedToYard = false;
+    buildHouseGame.animTime = 0;
+    buildHouseGame.cfg = { wall: null, roof: null, door: null, deco: null };
+    buildHouseGame.bounce = { wall: 0, roof: 0, door: 0, deco: 0 };
+    buildHouseGame.flying = null;
+    buildHouseGame.particles = [];
+    buildHouseGame.catId = target.id;
+    buildHouseGame.catPattern = target.pattern;
+    buildHouseGame.catRunT = 0;
+    renderBuildHousePartsBar();
+  }
+
+  function spawnBuildHouseBurst(cx, cy, count = 14, isFirework = false) {
+    const cols = ['#F7DC8C', '#F2B5C4', '#C8D6C3', '#DFCBB2', '#BFE0EE'];
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.PI * 2 * i) / count + Math.random() * 0.35;
+      const spd = isFirework ? (70 + Math.random() * 95) : (55 + Math.random() * 65);
+      buildHouseGame.particles.push({
+        x: cx, y: cy,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - (isFirework ? 45 : 30),
+        size: isFirework ? (7 + Math.random() * 4) : (5.5 + Math.random() * 3),
+        kind: i % 3 === 0 ? 'heart' : (i % 3 === 1 ? 'star' : 'wood'),
+        color: cols[i % cols.length],
+        life: 0,
+        maxLife: isFirework ? 1.25 : 0.8,
+        rot: Math.random() * Math.PI,
+      });
+    }
+  }
+
+  function updateBuildHouseGame(dt) {
+    if (!buildHouseGame.active) return;
+    buildHouseGame.animTime += dt;
+    for (const k of ['wall', 'roof', 'door', 'deco']) {
+      if (buildHouseGame.bounce[k] > 0) buildHouseGame.bounce[k] = Math.max(0, buildHouseGame.bounce[k] - dt * 2.4);
+    }
+
+    if (buildHouseGame.flying) {
+      const fl = buildHouseGame.flying;
+      fl.t = Math.min(1, fl.t + dt * 3.4);
+      if (fl.t >= 1) {
+        // 啪！貼合藍圖：果凍壓扁回彈＋木屑星星粒子＋叩叩叮咚音效
+        buildHouseGame.cfg[fl.key] = fl.id;
+        buildHouseGame.bounce[fl.key] = 1;
+        buildHouseGame.flying = null;
+        SFX.woodTap();
+        spawnBuildHouseBurst(bhW * 0.5, bhH * 0.50, 14, false);
+
+        if (buildHouseGame.stepIdx < 3) {
+          buildHouseGame.stepIdx += 1;
+        } else {
+          // 4 步全完成！放粉彩煙火＋小貓跑進小屋撒嬌呼嚕！
+          buildHouseGame.won = true;
+          buildHouseGame.catRunT = 0;
+          SFX.win();
+          SFX.meow(660);
+          spawnBuildHouseBurst(bhW * 0.30, bhH * 0.24, 16, true);
+          spawnBuildHouseBurst(bhW * 0.70, bhH * 0.22, 16, true);
+        }
+        renderBuildHousePartsBar();
+      }
+    }
+
+    if (buildHouseGame.won) {
+      buildHouseGame.catRunT = Math.min(1, buildHouseGame.catRunT + dt * 1.05);
+      if (Math.random() < dt * 1.4) {
+        spawnBuildHouseBurst(bhW * (0.2 + Math.random() * 0.6), bhH * (0.16 + Math.random() * 0.16), 10, true);
+      }
+    }
+
+    for (let i = buildHouseGame.particles.length - 1; i >= 0; i--) {
+      const p = buildHouseGame.particles[i];
+      p.life += dt;
+      p.vy += 190 * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.rot += dt * 4;
+      if (p.life >= p.maxLife) buildHouseGame.particles.splice(i, 1);
+    }
+  }
+
+  function drawBuildHouseGame() {
+    resizeBuildHouseCanvas();
+    bhctx.clearRect(0, 0, bhW, bhH);
+
+    const cx = bhW * 0.5;
+    const cy = bhH * 0.64;
+    const houseScale = clamp(Math.min(bhW, bhH) / 210, 1.15, 2.05);
+
+    // 底部柔和草地小圓坪
+    bhctx.fillStyle = '#E8EFE5';
+    bhctx.strokeStyle = '#2E2E2E';
+    bhctx.lineWidth = 1.6;
+    bhctx.beginPath();
+    bhctx.ellipse(cx, cy + 16 * houseScale, 74 * houseScale, 22 * houseScale, 0, 0, Math.PI * 2);
+    bhctx.fill(); bhctx.stroke();
+
+    // 正中央 2.5D DIY 貓咪小屋與藍圖
+    drawCustomCatHouse(bhctx, cx, cy, houseScale, buildHouseGame.cfg, buildHouseGame.animTime, {
+      bounce: buildHouseGame.bounce,
+      showBlueprint: !buildHouseGame.won,
+    });
+
+    // 零件拋物線飛入藍圖動畫
+    if (buildHouseGame.flying) {
+      const fl = buildHouseGame.flying;
+      const t = fl.t;
+      const fx = fl.startX + (fl.endX - fl.startX) * t;
+      const fy = fl.startY + (fl.endY - fl.startY) * t - Math.sin(t * Math.PI) * 90;
+      bhctx.save();
+      bhctx.translate(fx, fy);
+      bhctx.scale(1 + Math.sin(t * Math.PI) * 0.35, 1 + Math.sin(t * Math.PI) * 0.35);
+      bhctx.fillStyle = '#FFFDF7';
+      bhctx.strokeStyle = '#2E2E2E';
+      bhctx.lineWidth = 2;
+      bhctx.beginPath(); bhctx.arc(0, 0, 22, 0, Math.PI * 2); bhctx.fill(); bhctx.stroke();
+      bhctx.font = '24px sans-serif';
+      bhctx.textAlign = 'center';
+      bhctx.textBaseline = 'middle';
+      bhctx.fillText(fl.icon, 0, 1);
+      bhctx.restore();
+    }
+
+    // 4 步完成：精靈表小貓從左邊開心跑進小屋門口並切換為「撒嬌呼嚕」冒大愛心！
+    if (buildHouseGame.won) {
+      const rt = buildHouseGame.catRunT;
+      const catStartX = cx - 90 * houseScale;
+      const catEndX = cx + 24 * houseScale;
+      const catX = catStartX + (catEndX - catStartX) * (1 - Math.pow(1 - rt, 3));
+      const catY = cy + 20 * houseScale;
+      const arrived = rt >= 0.98;
+      const spriteEntry = CatSpriteManager.get(buildHouseGame.catId);
+
+      bhctx.save();
+      bhctx.translate(catX, catY);
+      bhctx.fillStyle = 'rgba(72, 64, 56, 0.16)';
+      bhctx.beginPath(); bhctx.ellipse(0, 2, 24, 7, 0, 0, Math.PI * 2); bhctx.fill();
+      const dw = Math.round(clamp(Math.min(bhW, bhH) * 0.22, 68, 98));
+      if (spriteEntry) {
+        const dh = dw * (spriteEntry.cellH / spriteEntry.cellW);
+        const frame = arrived ? 11 : (Math.floor(buildHouseGame.animTime / 0.14) % 2 === 0 ? 1 : 2);
+        CatSpriteManager.drawFrame(bhctx, buildHouseGame.catId, frame, -dw * 0.5, -dh + 8, dw, dh);
+      } else {
+        drawFallbackCatCanvas(bhctx, buildHouseGame.catPattern, dw / 62, buildHouseGame.animTime, arrived);
+      }
+      if (arrived) {
+        const hb = Math.sin(buildHouseGame.animTime * 5) * 4;
+        bhctx.font = '20px sans-serif';
+        bhctx.textAlign = 'center';
+        bhctx.fillText('💖', 0, -dw * 0.9 + hb);
+      }
+      bhctx.restore();
+    }
+
+    // 煙火、星星與小木屑粒子
+    for (const p of buildHouseGame.particles) {
+      if (p.kind === 'wood') {
+        bhctx.save();
+        bhctx.globalAlpha = Math.max(0, 1 - p.life / p.maxLife);
+        bhctx.translate(p.x, p.y);
+        bhctx.rotate(p.rot);
+        bhctx.fillStyle = p.color;
+        bhctx.strokeStyle = '#2E2E2E';
+        bhctx.lineWidth = 1.2;
+        bhctx.fillRect(-p.size * 0.6, -p.size * 0.35, p.size * 1.2, p.size * 0.7);
+        bhctx.strokeRect(-p.size * 0.6, -p.size * 0.35, p.size * 1.2, p.size * 0.7);
+        bhctx.restore();
+      } else {
+        drawParticleShape(bhctx, p);
+      }
+    }
+  }
 
   /* =========================================================
      8. 雙場景等角家園系統（1.6 倍滿版森林村落院子 ＋ 滿版溫馨小屋）
@@ -7432,12 +7744,320 @@
   }
 
   /* ---------- 真 2.5D 30 度等角立體貓耳小屋 ---------- */
+  // DIY 建築師：4 步驟 × 4 款手繪小屋零件資料（兼用於戶外院子主屋外觀聯動！）
+  const DIY_HOUSE_STEPS = [
+    {
+      key: 'wall', title: '第 1 步：選牆壁底座',
+      options: [
+        { id: 'wood',  name: '原木小木屋', icon: '🪵', c1: '#E6D0B5', c2: '#D8BE9E', c3: '#C8AC8A' },
+        { id: 'cream', name: '奶油粉彩牆', icon: '🧁', c1: '#FFFDF8', c2: '#FBF1D2', c3: '#EFE2BE' },
+        { id: 'brick', name: '溫馨紅磚牆', icon: '🧱', c1: '#E8B8AC', c2: '#DFA798', c3: '#CF9384' },
+        { id: 'box',   name: '巨大紙箱屋', icon: '📦', c1: '#E5CFAF', c2: '#D8BD96', c3: '#C8A97E' },
+      ],
+    },
+    {
+      key: 'roof', title: '第 2 步：選可愛屋頂',
+      options: [
+        { id: 'cat_ears',  name: '經典貓耳頂', icon: '🐱', c1: '#FBF1D2', c2: '#EFE2BC' },
+        { id: 'awning',    name: '條紋遮雨棚', icon: '🎪', c1: '#F6CED8', c2: '#FFFFFF' },
+        { id: 'mushroom',  name: '草莓蘑菇頂', icon: '🍄', c1: '#ECAAAA', c2: '#FFFFFF' },
+        { id: 'star_roof', name: '暖黃星星頂', icon: '⭐', c1: '#F8DC8C', c2: '#EBC86E' },
+      ],
+    },
+    {
+      key: 'door', title: '第 3 步：選門與窗戶',
+      options: [
+        { id: 'pink_arch',  name: '粉紅圓拱門', icon: '🚪', c1: '#F6CED8' },
+        { id: 'porthole',   name: '復古圓舷窗', icon: '⭕', c1: '#D7EDF7' },
+        { id: 'heart_door', name: '愛心小木門', icon: '💖', c1: '#EBD3B5' },
+        { id: 'big_window', name: '落地格紋窗', icon: '🪟', c1: '#E6F2FA' },
+      ],
+    },
+    {
+      key: 'deco', title: '第 4 步：選門前小裝飾',
+      options: [
+        { id: 'chimney',   name: '冒煙小煙囪', icon: '💨', c1: '#DFB19E' },
+        { id: 'mailbox',   name: '花朵小信箱', icon: '📮', c1: '#E8A5A5' },
+        { id: 'fish_sign', name: '小魚乾招牌', icon: '🐟', c1: '#F8DC8C' },
+        { id: 'lights',    name: '彩色小燈串', icon: '✨', c1: '#F6CED8' },
+      ],
+    },
+  ];
+
+  // 共用 2.5D DIY 自訂貓咪小屋繪製（同時服務 DIY 小遊戲藍圖／組裝 & 戶外院子主屋！）
+  function drawCustomCatHouse(ctx, wx, wy, scale, cfg, t, anim = null) {
+    const wall = cfg && cfg.wall;
+    const roof = cfg && cfg.roof;
+    const door = cfg && cfg.door;
+    const deco = cfg && cfg.deco;
+    const showBlueprint = !!(anim && anim.showBlueprint);
+    const getPartScale = (key) => getJellyScale((anim && anim.bounce && anim.bounce[key]) || 0);
+
+    ctx.save();
+    ctx.translate(wx, wy);
+    ctx.scale(scale, scale);
+
+    const du = 58, dv = 52, wallH = 38, roofH = 26;
+    const hu = du * 0.5, hv = dv * 0.5;
+    const ink = '#2E2E2E';
+
+    // 柔和落地陰影
+    const sh = [
+      isoPt(8, 5, -hu, -hv, 0), isoPt(8, 5, hu, -hv, 0),
+      isoPt(8, 5,  hu,  hv, 0), isoPt(8, 5, -hu, hv, 0),
+    ];
+    fillStrokePoly(ctx, sh, 'rgba(60, 58, 54, 0.11)', null, 0);
+
+    // 藍圖淡灰虛線（僅在 DIY 小遊戲尚未完成所有步驟時顯示）
+    if (showBlueprint) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(120, 114, 106, 0.42)';
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([5, 5]);
+      const bpBase = [isoPt(0, 0, -hu, -hv, 0), isoPt(0, 0, hu, -hv, 0), isoPt(0, 0, hu, hv, 0), isoPt(0, 0, -hu, hv, 0)];
+      const bpTop  = [isoPt(0, 0, -hu, -hv, wallH), isoPt(0, 0, hu, -hv, wallH), isoPt(0, 0, hu, hv, wallH), isoPt(0, 0, -hu, hv, wallH)];
+      const drawLoop = (pts) => {
+        ctx.beginPath();
+        pts.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+        ctx.closePath(); ctx.stroke();
+      };
+      if (!wall) {
+        drawLoop(bpBase); drawLoop(bpTop);
+        for (let i = 0; i < 4; i++) {
+          ctx.beginPath(); ctx.moveTo(bpBase[i].x, bpBase[i].y); ctx.lineTo(bpTop[i].x, bpTop[i].y); ctx.stroke();
+        }
+      }
+      if (!roof) {
+        const rB = isoPt(0, 0, -hu - 4, 0, wallH + roofH);
+        const rF = isoPt(0, 0,  hu + 4, 0, wallH + roofH);
+        drawLoop([rB, rF, bpTop[2], bpTop[3]]);
+      }
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
+    // ===== 1. 牆壁底座 =====
+    if (wall) {
+      const ws = getPartScale('wall');
+      ctx.save();
+      ctx.scale(ws.sx, ws.sy);
+      const wOpt = DIY_HOUSE_STEPS[0].options.find(o => o.id === wall) || DIY_HOUSE_STEPS[0].options[0];
+      drawIsoBox(ctx, 0, 0, du, dv, wallH, wOpt.c1, wOpt.c2, wOpt.c3, false);
+
+      // 各牆壁材質手繪細節
+      ctx.strokeStyle = 'rgba(46, 46, 46, 0.25)';
+      ctx.lineWidth = 1.1;
+      if (wall === 'wood') {
+        for (let z = 10; z < wallH; z += 10) {
+          const p1 = isoPt(0, 0, -hu, hv + 0.3, z), p2 = isoPt(0, 0, hu, hv + 0.3, z);
+          const p3 = isoPt(0, 0, hu + 0.3, -hv, z);
+          ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.lineTo(p3.x, p3.y); ctx.stroke();
+        }
+      } else if (wall === 'brick') {
+        for (let z = 9; z < wallH; z += 9) {
+          const p1 = isoPt(0, 0, -hu, hv + 0.3, z), p2 = isoPt(0, 0, hu, hv + 0.3, z);
+          ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+        }
+      } else if (wall === 'box') {
+        // 紙箱封箱膠帶與折翼線
+        const t1 = isoPt(0, 0, -hu, hv + 0.5, wallH - 6), t2 = isoPt(0, 0, hu, hv + 0.5, wallH - 6);
+        ctx.strokeStyle = '#9C7E58'; ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.moveTo(t1.x, t1.y); ctx.lineTo(t2.x, t2.y); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // ===== 3. 門與窗戶 =====
+    if (door) {
+      const ds = getPartScale('door');
+      ctx.save();
+      ctx.scale(ds.sx, ds.sy);
+      const isNight = state.weather === 'night';
+      const winFill = isNight ? '#FBE39E' : '#F2F8FC';
+
+      // 左前壁窗戶
+      if (door === 'porthole') {
+        const pc = isoPt(0, 0, -2, hv + 0.6, 21);
+        ctx.fillStyle = winFill; ctx.strokeStyle = ink; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(pc.x, pc.y, 9.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(pc.x - 9, pc.y); ctx.lineTo(pc.x + 9, pc.y); ctx.moveTo(pc.x, pc.y - 9); ctx.lineTo(pc.x, pc.y + 9); ctx.stroke();
+      } else if (door === 'big_window') {
+        const wPts = [isoPt(0, 0, -18, hv + 0.5, 6), isoPt(0, 0, 16, hv + 0.5, 6), isoPt(0, 0, 16, hv + 0.5, 32), isoPt(0, 0, -18, hv + 0.5, 32)];
+        fillStrokePoly(ctx, wPts, winFill, ink, 1.5);
+        const m1 = isoPt(0, 0, -1, hv + 0.6, 6), m2 = isoPt(0, 0, -1, hv + 0.6, 32);
+        const m3 = isoPt(0, 0, -18, hv + 0.6, 19), m4 = isoPt(0, 0, 16, hv + 0.6, 19);
+        ctx.strokeStyle = ink; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(m1.x, m1.y); ctx.lineTo(m2.x, m2.y); ctx.moveTo(m3.x, m3.y); ctx.lineTo(m4.x, m4.y); ctx.stroke();
+      } else {
+        const wPts = [isoPt(0, 0, -12, hv + 0.5, 14), isoPt(0, 0, 10, hv + 0.5, 14), isoPt(0, 0, 10, hv + 0.5, 29), isoPt(0, 0, -12, hv + 0.5, 29)];
+        fillStrokePoly(ctx, wPts, winFill, ink, 1.5);
+      }
+
+      // 右前壁門＋門前小台階
+      const stepP = isoPt(0, 0, hu + 6, 0, 0);
+      drawIsoBox(ctx, stepP.x, stepP.y, 10, 20, 3, '#FFFFFF', '#ECEAE4', '#DFDCD5', false);
+      const dFill = door === 'pink_arch' ? '#F6CED8' : (door === 'heart_door' ? '#EBD3B5' : (door === 'porthole' ? '#D7EDF7' : '#FFF1CC'));
+      const dPts = [isoPt(0, 0, hu + 0.5, 9, 0), isoPt(0, 0, hu + 0.5, -9, 0), isoPt(0, 0, hu + 0.5, -9, 25), isoPt(0, 0, hu + 0.5, 9, 25)];
+      fillStrokePoly(ctx, dPts, dFill, ink, 1.6);
+      const dMid = isoPt(0, 0, hu + 0.8, 0, 15);
+      if (door === 'heart_door') {
+        ctx.fillStyle = '#F29EB0'; ctx.strokeStyle = ink; ctx.lineWidth = 1.1;
+        ctx.beginPath(); ctx.arc(dMid.x - 2.4, dMid.y - 1, 2.6, 0, Math.PI * 2); ctx.arc(dMid.x + 2.4, dMid.y - 1, 2.6, 0, Math.PI * 2);
+        ctx.lineTo(dMid.x, dMid.y + 4); ctx.closePath(); ctx.fill(); ctx.stroke();
+      } else if (door === 'pink_arch') {
+        ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = ink; ctx.lineWidth = 1.1;
+        ctx.beginPath(); ctx.arc(dMid.x, dMid.y + 3, 4.2, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+      } else {
+        const knob = isoPt(0, 0, hu + 0.8, 4, 11);
+        ctx.fillStyle = '#F8DC8C'; ctx.strokeStyle = ink; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.arc(knob.x, knob.y, 2.3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // ===== 2. 可愛屋頂 =====
+    if (roof) {
+      const rs = getPartScale('roof');
+      ctx.save();
+      ctx.translate(0, -wallH);
+      ctx.scale(rs.sx, rs.sy);
+      ctx.translate(0, wallH);
+
+      const ov = 5;
+      const ridgeBack  = isoPt(0, 0, -hu - ov, 0, wallH + roofH);
+      const ridgeFront = isoPt(0, 0,  hu + ov, 0, wallH + roofH);
+      const eaveBL     = isoPt(0, 0, -hu - ov,  hv + ov, wallH - 2);
+      const eaveFL     = isoPt(0, 0,  hu + ov,  hv + ov, wallH - 2);
+      const eaveFR     = isoPt(0, 0,  hu + ov, -hv - ov, wallH - 2);
+      const eaveBR     = isoPt(0, 0, -hu - ov, -hv - ov, wallH - 2);
+      const gableF     = isoPt(0, 0, hu, 0, wallH + roofH - 1);
+      const gableL     = isoPt(0, 0, hu, hv, wallH);
+      const gableR     = isoPt(0, 0, hu, -hv, wallH);
+
+      if (roof === 'mushroom') {
+        // 草莓蘑菇圓傘屋頂
+        const mc = isoPt(0, 0, 0, 0, wallH + 6);
+        ctx.fillStyle = '#ECAAAA'; ctx.strokeStyle = ink; ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.ellipse(mc.x, mc.y + 2, 52, 20, 0, 0, Math.PI);
+        ctx.quadraticCurveTo(mc.x - 52, mc.y - 36, mc.x, mc.y - 38);
+        ctx.quadraticCurveTo(mc.x + 52, mc.y - 36, mc.x + 52, mc.y + 2);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#FFFFFF';
+        for (const [dx, dy, r] of [[-22, -10, 6], [0, -20, 7.5], [22, -8, 6], [-8, -2, 4.5], [14, -22, 4.5]]) {
+          ctx.beginPath(); ctx.arc(mc.x + dx, mc.y + dy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+      } else {
+        const rOpt = DIY_HOUSE_STEPS[1].options.find(o => o.id === roof) || DIY_HOUSE_STEPS[1].options[0];
+        fillStrokePoly(ctx, [ridgeBack, eaveBR, eaveFR, ridgeFront], rOpt.c2, ink, 1.5);
+        fillStrokePoly(ctx, [ridgeBack, ridgeFront, eaveFL, eaveBL], rOpt.c1, ink, 1.5);
+        fillStrokePoly(ctx, [gableF, gableR, gableL], '#F3F0EA', ink, 1.5);
+
+        if (roof === 'awning') {
+          // 粉白條紋遮雨棚裝飾線
+          ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 4;
+          for (let k = 1; k <= 4; k++) {
+            const p1 = isoPt(0, 0, -hu + (du * k) / 5, 0, wallH + roofH - 1);
+            const p2 = isoPt(0, 0, -hu + (du * k) / 5, hv + ov, wallH - 1);
+            ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+          }
+          ctx.strokeStyle = ink; ctx.lineWidth = 1.5;
+          fillStrokePoly(ctx, [ridgeBack, ridgeFront, eaveFL, eaveBL], null, ink, 1.5);
+        } else if (roof === 'star_roof') {
+          // 暖黃星星屋頂小星星
+          const sp = isoPt(0, 0, 0, hv * 0.5, wallH + roofH * 0.5);
+          ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = ink; ctx.lineWidth = 1.2;
+          for (const [dx, dy] of [[-14, 2], [0, -4], [14, 4]]) {
+            ctx.beginPath(); ctx.arc(sp.x + dx, sp.y + dy, 3.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          }
+        } else {
+          // 經典貓耳屋頂：屋脊一對立體可愛貓耳朵
+          const earL = [isoPt(0, 0, -14, 2, wallH + roofH - 1), isoPt(0, 0, -14, 8, wallH + roofH + 14), isoPt(0, 0, -2, 2, wallH + roofH - 1)];
+          const earR = [isoPt(0, 0, 14, -2, wallH + roofH - 1), isoPt(0, 0, 14, -8, wallH + roofH + 14), isoPt(0, 0, 2, -2, wallH + roofH - 1)];
+          fillStrokePoly(ctx, earL, '#FFFFFF', ink, 1.5);
+          fillStrokePoly(ctx, earR, '#FFFFFF', ink, 1.5);
+        }
+      }
+      ctx.restore();
+    }
+
+    // ===== 4. 門前小裝飾 =====
+    if (deco) {
+      const es = getPartScale('deco');
+      ctx.save();
+      ctx.scale(es.sx, es.sy);
+      if (deco === 'chimney') {
+        const ch = isoPt(0, 0, -16, -6, wallH + roofH - 6);
+        drawIsoBox(ctx, ch.x, ch.y, 12, 12, 16, '#DFB19E', '#D49E8A', '#C48A76', false);
+        // 緩緩飄升的小雲朵捲煙
+        for (let i = 0; i < 3; i++) {
+          const ph = ((t * 0.6 + i * 0.33) % 1);
+          ctx.save();
+          ctx.globalAlpha = (1 - ph) * 0.72;
+          ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = 'rgba(46,46,46,0.35)'; ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.arc(ch.x + Math.sin(t * 2 + i) * 5, ch.y - 20 - ph * 26, 4 + ph * 4, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+          ctx.restore();
+        }
+      } else if (deco === 'mailbox') {
+        const mb = isoPt(0, 0, hu + 16, 18, 0);
+        ctx.strokeStyle = ink; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(mb.x, mb.y); ctx.lineTo(mb.x, mb.y - 16); ctx.stroke();
+        ctx.fillStyle = '#E8A5A5';
+        ctx.beginPath(); ctx.roundRect(mb.x - 7, mb.y - 24, 14, 10, [5, 5, 2, 2]); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#F8DC8C';
+        ctx.beginPath(); ctx.arc(mb.x - 5, mb.y - 25, 3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      } else if (deco === 'fish_sign') {
+        const fs = isoPt(0, 0, hu + 14, -18, 0);
+        ctx.strokeStyle = ink; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(fs.x, fs.y); ctx.lineTo(fs.x, fs.y - 24); ctx.lineTo(fs.x + 12, fs.y - 24); ctx.stroke();
+        ctx.save();
+        ctx.translate(fs.x + 10, fs.y - 20);
+        ctx.rotate(Math.sin(t * 3) * 0.14);
+        ctx.fillStyle = '#F8DC8C';
+        ctx.beginPath(); ctx.ellipse(0, 4, 8, 4.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(7, 4); ctx.lineTo(12, 0); ctx.lineTo(12, 8); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.restore();
+      } else if (deco === 'lights') {
+        const l1 = isoPt(0, 0, -hu - 3, hv + 4, wallH - 1);
+        const l2 = isoPt(0, 0,  hu + 3, hv + 4, wallH - 1);
+        ctx.strokeStyle = ink; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(l1.x, l1.y); ctx.quadraticCurveTo((l1.x + l2.x) * 0.5, (l1.y + l2.y) * 0.5 + 8, l2.x, l2.y); ctx.stroke();
+        const cols = ['#F6CED8', '#F8DC8C', '#C9DFC7', '#BFE0EE', '#F6CED8'];
+        for (let i = 0; i < 5; i++) {
+          const f = (i + 0.5) / 5;
+          const bx = l1.x + (l2.x - l1.x) * f;
+          const by = l1.y + (l2.y - l1.y) * f + Math.sin(f * Math.PI) * 5;
+          const glow = 0.65 + 0.35 * Math.sin(t * 5 + i);
+          ctx.fillStyle = cols[i]; ctx.globalAlpha = glow;
+          ctx.beginPath(); ctx.arc(bx, by + 3, 3.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      }
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
   function drawYardCatHouse(ctx) {
     const wx = YARD_HOUSE_POS.nx * worldW;
     const wy = YARD_HOUSE_POS.ny * worldH;
     houseHitBox = { wx, wy: wy - 32, r: 56 };
 
     const jb = getJellyScale(juiceState.houseBounce);
+    if (state.customHouse && state.customHouse.wall && state.customHouse.roof) {
+      ctx.save();
+      ctx.translate(wx, wy);
+      ctx.scale(jb.sx, jb.sy);
+      ctx.translate(-wx, -wy);
+      drawCustomCatHouse(ctx, wx, wy, 1.0, state.customHouse, homeTime, null);
+      ctx.restore();
+      return;
+    }
+
     ctx.save();
     ctx.translate(wx, wy);
     ctx.scale(jb.sx, jb.sy);
@@ -12178,6 +12798,10 @@
     SFX.click();
     startBathMiniGame();
   });
+  document.getElementById('btn-start-buildhouse').addEventListener('click', () => {
+    SFX.click();
+    startBuildHouseMiniGame();
+  });
 
   document.getElementById('btn-stack-home').addEventListener('click', () => {
     SFX.click();
@@ -12198,6 +12822,26 @@
     stopBathMiniGame();
     switchScreen('home');
   });
+  document.getElementById('btn-buildhouse-home').addEventListener('click', () => {
+    SFX.click();
+    buildHouseGame.active = false;
+    switchScreen('home');
+  });
+  document.getElementById('btn-bh-apply-yard').addEventListener('click', () => {
+    if (!buildHouseGame.won) return;
+    state.customHouse = { ...buildHouseGame.cfg };
+    buildHouseGame.appliedToYard = true;
+    saveState();
+    SFX.build();
+    renderBuildHousePartsBar();
+    showToast('✨ 已套用成院子主屋！回院子就能看到你親手蓋的小屋囉！');
+  });
+  document.getElementById('btn-bh-finish').addEventListener('click', () => {
+    if (!buildHouseGame.won) return;
+    SFX.click();
+    buildHouseGame.active = false;
+    triggerRescueWinCutscene();
+  });
 
   document.getElementById('btn-win-home').addEventListener('click', () => {
     SFX.click();
@@ -12217,6 +12861,9 @@
     if (currentScreen === 'stack') {
       updateStackGame(dt);
       drawStackGame();
+    } else if (currentScreen === 'build_house') {
+      updateBuildHouseGame(dt);
+      drawBuildHouseGame();
     } else if (currentScreen === 'home') {
       updateHome(dt);
       drawHome();
@@ -12232,6 +12879,7 @@
     if (currentScreen === 'stack') resizeStackCanvas();
     if (currentScreen === 'catch') resizeCatchCanvas();
     if (currentScreen === 'bath') resizeBathCanvas();
+    if (currentScreen === 'build_house') resizeBuildHouseCanvas();
   });
 
   // 啟動遊戲與 PWA 單檔圖示／Manifest 注入
